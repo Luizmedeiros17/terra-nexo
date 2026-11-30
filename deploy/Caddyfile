@@ -1,0 +1,64 @@
+# Terra Nexo — proxy reverso de produção (Caddy)
+#
+# * HTTPS automático (Let's Encrypt) para {$DOMINIO}, renovação sem intervenção.
+# * /admin e /api/v1/admin exigem usuário e senha (senha guardada como hash bcrypt).
+# * Swagger, OpenAPI e actuator nunca ficam expostos.
+# * Cabeçalhos de segurança (HSTS, CSP, anti-clickjacking, nosniff).
+# * Log de acesso em JSON (lido pelo fail2ban para bloquear força bruta no login).
+
+{
+	email {$ACME_EMAIL}
+}
+
+www.{$DOMINIO} {
+	redir https://{$DOMINIO}{uri} permanent
+}
+
+{$DOMINIO} {
+	encode zstd gzip
+
+	log {
+		output file /var/log/caddy/acesso.log {
+			roll_size 20MiB
+			roll_keep 10
+		}
+		format json
+	}
+
+	# Fotos (12MB) e vídeos (80MB) do gerenciador de mídia.
+	request_body {
+		max_size 90MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://images.unsplash.com; media-src 'self' blob:; connect-src 'self' https://viacep.com.br; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		-Server
+		-X-Powered-By
+	}
+
+	# Rotas internas: nunca públicas.
+	@interno path /actuator /actuator/* /docs /docs/* /api-docs /api-docs/* /swagger-ui /swagger-ui/* /v3/api-docs*
+	respond @interno 404
+
+	# Área administrativa: login obrigatório (tela e API).
+	@admin path /admin /admin/* /api/v1/admin /api/v1/admin/*
+	basic_auth @admin {
+		{$ADMIN_USUARIO} {$ADMIN_SENHA_HASH}
+	}
+
+	# API direto no backend (preserva o IP real do visitante para o limite de envios).
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	# Portal e painel (Angular SSR).
+	handle {
+		reverse_proxy frontend:4000
+	}
+}

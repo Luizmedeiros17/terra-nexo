@@ -1,0 +1,5 @@
+# Scripts e configs que rodam na VPS (Linux) precisam de LF
+*.sh text eol=lf
+deploy/Caddyfile text eol=lf
+deploy/fail2ban/** text eol=lf
+deploy/.env.prod.example text eol=lf

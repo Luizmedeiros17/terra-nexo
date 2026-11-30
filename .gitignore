@@ -42,3 +42,6 @@ coverage/
 # Python
 __pycache__/
 *.pyc
+
+# Produção (VPS)
+deploy/backups/

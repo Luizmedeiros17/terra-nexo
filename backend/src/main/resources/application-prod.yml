@@ -1,0 +1,34 @@
+# Perfil de produção (VPS). Ativado por SPRING_PROFILES_ACTIVE=prod no docker-compose.prod.yml.
+server:
+  # O backend fica atrás do Caddy: confia no X-Forwarded-For/Proto vindos da rede interna
+  # do Docker para enxergar o IP real do visitante (usado no limite de requisições).
+  forward-headers-strategy: native
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
+
+springdoc:
+  # Documentação interativa da API não fica exposta na internet.
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+terranexo:
+  limite-requisicoes:
+    habilitado: true
+
+logging:
+  level:
+    root: WARN
+    br.com.terranexo: INFO

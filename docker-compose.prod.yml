@@ -1,0 +1,120 @@
+# Terra Nexo — PRODUÇÃO (VPS)
+#
+# Uso (na VPS, na raiz do repositório):
+#   cp deploy/.env.prod.example .env      # e preencha TODOS os valores
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Diferenças em relação ao docker-compose.yml (desenvolvimento):
+#   * Só o Caddy publica portas (80/443) — HTTPS automático (Let's Encrypt).
+#   * Banco, backend e frontend NÃO ficam acessíveis da internet.
+#   * /admin e /api/v1/admin exigem login (Caddy); Swagger e actuator bloqueados.
+#   * Senhas vêm do arquivo .env — o compose se recusa a subir sem elas.
+#   * Limites de memória/CPU e rotação de logs.
+
+name: terranexo
+
+x-logs: &logs
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: terranexo
+      POSTGRES_USER: ${TERRANEXO_DB_USER:?defina TERRANEXO_DB_USER no .env}
+      POSTGRES_PASSWORD: ${TERRANEXO_DB_PASSWORD:?defina TERRANEXO_DB_PASSWORD no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [interna]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d terranexo"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { memory: 512m }
+    <<: *logs
+
+  backend:
+    build: ./backend
+    image: terranexo-api:prod
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      JAVA_OPTS: -XX:MaxRAMPercentage=70 -XX:+UseSerialGC
+      TERRANEXO_DB_URL: jdbc:postgresql://db:5432/terranexo
+      TERRANEXO_DB_USER: ${TERRANEXO_DB_USER}
+      TERRANEXO_DB_PASSWORD: ${TERRANEXO_DB_PASSWORD}
+      TERRANEXO_MIDIAS_DIR: /var/lib/terranexo/midias
+      TERRANEXO_CORS_ALLOWED_ORIGINS: https://${DOMINIO:?defina DOMINIO no .env}
+      TERRANEXO_CARGA_INICIAL: ${TERRANEXO_CARGA_INICIAL:-true}
+    volumes:
+      - midias:/var/lib/terranexo/midias
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [interna]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 10
+      start_period: 60s
+    deploy:
+      resources:
+        limits: { memory: 768m }
+    <<: *logs
+
+  frontend:
+    build: ./frontend
+    image: terranexo-web:prod
+    environment:
+      API_URL: http://backend:8080
+      PORT: "4000"
+      NG_ALLOWED_HOSTS: ${DOMINIO},www.${DOMINIO}
+    depends_on:
+      backend: { condition: service_healthy }
+    networks: [interna]
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { memory: 384m }
+    <<: *logs
+
+  caddy:
+    image: caddy:2.10-alpine
+    environment:
+      DOMINIO: ${DOMINIO}
+      ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL no .env}
+      ADMIN_USUARIO: ${ADMIN_USUARIO:?defina ADMIN_USUARIO no .env}
+      ADMIN_SENHA_HASH: "${ADMIN_SENHA_HASH:?defina ADMIN_SENHA_HASH no .env (veja deploy/.env.prod.example)}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Log de acesso no host — lido pelo fail2ban (deploy/fail2ban)
+      - /var/log/caddy:/var/log/caddy
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      frontend: { condition: service_healthy }
+    networks: [interna]
+    restart: unless-stopped
+    <<: *logs
+
+networks:
+  interna:
+    driver: bridge
+
+volumes:
+  pgdata:
+  midias:
+  caddy_data:
+  caddy_config:
