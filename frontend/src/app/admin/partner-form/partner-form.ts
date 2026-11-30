@@ -12,7 +12,7 @@ import { CreatePartnerPayload, PartnerDetail } from '../../shared/models/partner
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './partner-form.html',
-  styleUrl: './partner-form.css',
+  styleUrls: ['../shared/admin-formulario.css', './partner-form.css'],
 })
 export class PartnerForm {
   private readonly fb = inject(FormBuilder);

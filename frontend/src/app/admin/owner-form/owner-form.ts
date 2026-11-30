@@ -12,7 +12,7 @@ import { CreateOwnerPayload, OwnerDetail } from '../../shared/models/owner.model
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './owner-form.html',
-  styleUrl: './owner-form.css',
+  styleUrls: ['../shared/admin-formulario.css', './owner-form.css'],
 })
 export class OwnerForm {
   private readonly fb = inject(FormBuilder);

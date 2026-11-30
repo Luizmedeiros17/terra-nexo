@@ -3,6 +3,7 @@ package br.com.terranexo.property.application;
 import br.com.terranexo.property.domain.Property;
 import br.com.terranexo.property.domain.PropertyRepository;
 import br.com.terranexo.property.infrastructure.MediaStorageService;
+import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -48,7 +49,7 @@ public class PropertyMediaService {
         atuais.sort(Comparator.comparingInt(Property.Media::ordem));
 
         Property.Media alvo = atuais.stream().filter(m -> m.ordem() == ordem).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Mídia não encontrada: ordem " + ordem));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Mídia não encontrada: ordem " + ordem));
         atuais.remove(alvo);
         storage.excluir(alvo.url());
 
@@ -60,7 +61,7 @@ public class PropertyMediaService {
         List<Property.Media> atuais = imovel.midias();
 
         Property.Media alvo = atuais.stream().filter(m -> m.ordem() == ordem).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Mídia não encontrada: ordem " + ordem));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Mídia não encontrada: ordem " + ordem));
         if (alvo.tipo() != Property.MediaType.FOTO) {
             throw new IllegalArgumentException("Somente uma fotografia pode ser a capa do imóvel.");
         }
@@ -86,7 +87,7 @@ public class PropertyMediaService {
             }
         }
         if (indice < 0) {
-            throw new IllegalArgumentException("Mídia não encontrada: ordem " + ordem);
+            throw new RecursoNaoEncontradoException("Mídia não encontrada: ordem " + ordem);
         }
         int alvo = paraCima ? indice - 1 : indice + 1;
         if (alvo < 0 || alvo >= atuais.size()) {
@@ -118,6 +119,6 @@ public class PropertyMediaService {
 
     private Property buscar(String propertyId) {
         return repository.findById(propertyId)
-                .orElseThrow(() -> new IllegalArgumentException("Imóvel não encontrado: " + propertyId));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Imóvel não encontrado: " + propertyId));
     }
 }

@@ -12,6 +12,8 @@ import br.com.terranexo.property.domain.PropertyStatus;
 import br.com.terranexo.property.domain.Purpose;
 import br.com.terranexo.property.infrastructure.MediaStorageService;
 import br.com.terranexo.shared.text.Textos;
+import br.com.terranexo.shared.util.Colecoes;
+import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -33,6 +35,7 @@ public class PropertyAdminService {
 
     /** Um anúncio parado há mais de 60 dias precisa de revisão de preço ou fotos. */
     private static final int DIAS_SEM_ATUALIZACAO = 60;
+    private static final String SEM_CORRETOR = "sem-corretor";
 
     private final PropertyRepository repository;
     private final LeadService leadService;
@@ -89,12 +92,16 @@ public class PropertyAdminService {
     }
 
     public List<DashboardResponse.Contagem> porCorretor() {
-        return agrupar(repository.findAll(), Property::corretorSlug,
-                slug -> repository.findAll().stream()
-                        .filter(p -> p.corretorSlug().equals(slug))
-                        .map(Property::corretorNome)
-                        .findFirst()
-                        .orElse(slug));
+        // Uma única leitura do banco; imóveis sem corretor entram num grupo próprio.
+        List<Property> todos = repository.findAll();
+        Map<String, String> nomePorSlug = new java.util.HashMap<>();
+        todos.forEach(p -> nomePorSlug.putIfAbsent(chaveCorretor(p), p.corretorNome()));
+        return agrupar(todos, this::chaveCorretor,
+                slug -> java.util.Objects.requireNonNullElse(nomePorSlug.get(slug), "Sem corretor"));
+    }
+
+    private String chaveCorretor(Property p) {
+        return p.corretorSlug() == null ? SEM_CORRETOR : p.corretorSlug();
     }
 
     public List<DashboardResponse.Contagem> porMunicipio() {
@@ -167,7 +174,8 @@ public class PropertyAdminService {
         }
 
         String codigo = repository.proximoCodigo(categoria);
-        String slug = gerarSlug(req.titulo(), req.endereco().municipio(), req.endereco().uf());
+        String slug = slugUnico(gerarSlug(req.titulo(), req.endereco().municipio(), req.endereco().uf()),
+                codigo, null);
         PropertyBuilder builder = PropertyBuilder.novo(codigo, slug)
                 .datas(LocalDate.now(), LocalDate.now());
         popular(builder, req, categoria, situacao);
@@ -183,7 +191,7 @@ public class PropertyAdminService {
      */
     public Property atualizar(String id, CreatePropertyRequest req) {
         Property existente = repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Imóvel não encontrado: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Imóvel não encontrado: " + id));
 
         Category categoria = enumDe(Category.class, req.categoria(), "categoria");
         PropertyStatus situacao = situacaoDe(req);
@@ -191,7 +199,8 @@ public class PropertyAdminService {
             validarPublicacao(req, categoria, existente.midias());
         }
 
-        String slug = gerarSlug(req.titulo(), req.endereco().municipio(), req.endereco().uf());
+        String slug = slugUnico(gerarSlug(req.titulo(), req.endereco().municipio(), req.endereco().uf()),
+                existente.codigo(), existente.id());
         PropertyBuilder builder = PropertyBuilder.novo(existente.codigo(), slug)
                 .datas(existente.publicadoEm(), LocalDate.now());
         popular(builder, req, categoria, situacao);
@@ -204,7 +213,7 @@ public class PropertyAdminService {
     /** Exclui um imóvel e os arquivos de mídia associados. Lança se o id não existir. */
     public void excluir(String id) {
         Property imovel = repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Imóvel não encontrado: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Imóvel não encontrado: " + id));
         imovel.midias().forEach(m -> midiaStorage.excluir(m.url()));
         repository.deleteById(id);
     }
@@ -439,7 +448,7 @@ public class PropertyAdminService {
     }
 
     private Set<String> conjunto(List<String> valores) {
-        return valores == null ? Set.of() : Set.copyOf(valores);
+        return Colecoes.conjunto(valores);
     }
 
     private List<String> lista(List<String> valores) {
@@ -457,6 +466,17 @@ public class PropertyAdminService {
             }
         }
         throw new IllegalArgumentException("Valor inválido para " + campo + ": " + valor);
+    }
+
+    /**
+     * O slug é chave única no banco: dois imóveis com o mesmo título na mesma
+     * cidade recebem o código como sufixo (ex.: {@code casa-centro-unai-mg-urb-000123}).
+     */
+    private String slugUnico(String base, String codigo, String idAtual) {
+        if (!repository.slugEmUso(base, idAtual)) {
+            return base;
+        }
+        return base + "-" + codigo.toLowerCase(Locale.ROOT);
     }
 
     /** Slug público: minúsculo, sem acento, separado por hífen (seção 20). */

@@ -1,5 +1,7 @@
 package br.com.terranexo.property.domain;
 
+import br.com.terranexo.shared.util.Colecoes;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -30,8 +32,9 @@ public class PropertyBuilder {
     private final List<Property.Media> midias = new ArrayList<>();
     private Property.Urban urbano;
     private Property.Rural rural;
-    private String corretorSlug = "marina-alencar";
-    private String corretorNome = "Marina Alencar";
+    // Sem corretor por padrão: o vínculo é chave estrangeira e precisa ser explícito.
+    private String corretorSlug;
+    private String corretorNome;
     private boolean destaque;
     private boolean exclusivo;
     private boolean lancamento;
@@ -179,7 +182,7 @@ public class PropertyBuilder {
     public Property build() {
         return new Property(id, codigo, slug, categoria, tipo, finalidade, situacao,
                 titulo, chamada, descricao, valores, areas, ambientes, endereco,
-                Set.copyOf(caracteristicas), List.copyOf(midias), urbano, rural,
+                Colecoes.conjunto(caracteristicas), List.copyOf(midias), urbano, rural,
                 corretorSlug, corretorNome, destaque, exclusivo, lancamento, oportunidade,
                 aceitaPermuta, aceitaFinanciamento, publicadoEm, atualizadoEm);
     }

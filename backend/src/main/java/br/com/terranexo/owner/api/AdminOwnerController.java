@@ -5,6 +5,7 @@ import br.com.terranexo.owner.api.dto.OwnerCardResponse;
 import br.com.terranexo.owner.api.dto.OwnerDetailResponse;
 import br.com.terranexo.owner.application.OwnerService;
 import br.com.terranexo.owner.domain.Owner;
+import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -54,7 +55,7 @@ public class AdminOwnerController {
     @Operation(summary = "Detalhe de um proprietário")
     public OwnerDetailResponse detalhe(@PathVariable String id) {
         Owner owner = service.buscarPorId(id)
-                .orElseThrow(() -> new IllegalArgumentException("Proprietário não encontrado: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Proprietário não encontrado: " + id));
         return mapper.toDetail(owner);
     }
 

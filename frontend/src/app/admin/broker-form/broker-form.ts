@@ -12,7 +12,7 @@ import { BrokerDetail, CreateBrokerPayload } from '../../shared/models/broker.mo
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './broker-form.html',
-  styleUrl: './broker-form.css',
+  styleUrls: ['../shared/admin-formulario.css', './broker-form.css'],
 })
 export class BrokerForm {
   private readonly fb = inject(FormBuilder);

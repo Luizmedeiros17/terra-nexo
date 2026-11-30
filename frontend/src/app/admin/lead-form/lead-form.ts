@@ -12,7 +12,7 @@ import { CreateLeadPayload, LeadDetail } from '../../shared/models/lead.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './lead-form.html',
-  styleUrl: './lead-form.css',
+  styleUrls: ['../shared/admin-formulario.css', './lead-form.css'],
 })
 export class LeadForm {
   private readonly fb = inject(FormBuilder);

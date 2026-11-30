@@ -1,5 +1,7 @@
 package br.com.terranexo.property.infrastructure;
 
+import static br.com.terranexo.shared.util.Colecoes.conjunto;
+
 import br.com.terranexo.property.domain.Category;
 import br.com.terranexo.property.domain.Property;
 import br.com.terranexo.property.domain.Property.Address.Exposure;
@@ -9,7 +11,6 @@ import br.com.terranexo.property.domain.Purpose;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Carga inicial do protótipo: imóveis urbanos e rurais publicados, com
@@ -20,9 +21,9 @@ import java.util.Set;
  * Cristalina, Catalão e João Pinheiro — permite exercitar
  * PartnerSuggestionService de ponta a ponta.</p>
  *
- * <p>Substituível por Flyway + tabela {@code property} sem alterar as demais camadas.</p>
+ * <p>Gravada no PostgreSQL uma única vez, na primeira subida, por {@code CargaInicialBanco}.</p>
  */
-final class PropertySeed {
+public final class PropertySeed {
 
     private PropertySeed() {
     }
@@ -48,7 +49,7 @@ final class PropertySeed {
                 latAprox, lngAprox, Exposure.SOMENTE_MUNICIPIO);
     }
 
-    static List<Property> carregar() {
+    public static List<Property> carregar() {
         return List.of(
                 // ============================ URBANOS ============================
 
@@ -84,14 +85,14 @@ final class PropertySeed {
                         .caracteristicas("Pivôs centrais", "Armazém próprio", "Energia trifásica")
                         .rural(new Property.Rural(
                                 1080, 0, 1080, 120, 240.0, 720.0,
-                                Set.of("Plano"),
+                                conjunto("Plano"),
                                 "Latossolo vermelho", "Alta",
-                                Set.of("Agricultura"),
+                                conjunto("Agricultura"),
                                 List.of(new Property.Rural.Culture("Soja", "Cultura anual", 1080, "2025/2026", "72 sacas/ha"),
                                         new Property.Rural.Culture("Milho", "Cultura anual", 900, "2025/2026", "180 sacas/ha"),
                                         new Property.Rural.Culture("Feijão irrigado", "Cultura anual", 320, "2025/2026", "58 sacas/ha")),
                                 null,
-                                Set.of("Rio", "Represa", "Poço artesiano", "Irrigação"),
+                                conjunto("Rio", "Represa", "Poço artesiano", "Irrigação"),
                                 List.of(new Property.Rural.Improvement("Casa sede", 1, 420d, "Ótimo"),
                                         new Property.Rural.Improvement("Armazém", 1, 2600d, "Ótimo"),
                                         new Property.Rural.Improvement("Silo", 4, null, "Bom"),
@@ -118,8 +119,8 @@ final class PropertySeed {
                         .ambientes(2, 1, 2, 3)
                         .endereco(rural("GO", "Cristalina", "goias-sudeste", -16.7680, -47.6130))
                         .rural(new Property.Rural(1.4, 0.6, 0.6, 0.4, null, 0d,
-                                Set.of("Ondulado"), "Cambissolo", "Média", Set.of("Lazer"),
-                                List.of(), null, Set.of("Nascente"),
+                                conjunto("Ondulado"), "Cambissolo", "Média", conjunto("Lazer"),
+                                List.of(), null, conjunto("Nascente"),
                                 List.of(new Property.Rural.Improvement("Casa sede", 1, 150d, "Regular")),
                                 new Property.Rural.Access("Estrada de terra", 5.0, 10, "Cristalina", true, false, false, true),
                                 new Property.Rural.Documentation(false, false, false, true, false, "Em regularização"),
@@ -142,13 +143,13 @@ final class PropertySeed {
                         .caracteristicas("Pivô central", "Curral coberto", "Energia trifásica")
                         .rural(new Property.Rural(
                                 520, 240, 280, 130, 130.0, 180.0,
-                                Set.of("Plano", "Levemente ondulado"),
+                                conjunto("Plano", "Levemente ondulado"),
                                 "Latossolo vermelho-amarelo", "Alta",
-                                Set.of("Agricultura", "Pecuária de leite"),
+                                conjunto("Agricultura", "Pecuária de leite"),
                                 List.of(new Property.Rural.Culture("Soja", "Cultura anual", 280, "2025/2026", "64 sacas/ha"),
                                         new Property.Rural.Culture("Milho safrinha", "Cultura anual", 180, "2025/2026", "150 sacas/ha")),
-                                new Property.Rural.Livestock("Leiteira", 220, 8, Set.of("Curral de ordenha", "Sala de espera")),
-                                Set.of("Rio", "Poço artesiano", "Irrigação"),
+                                new Property.Rural.Livestock("Leiteira", 220, 8, conjunto("Curral de ordenha", "Sala de espera")),
+                                conjunto("Rio", "Poço artesiano", "Irrigação"),
                                 List.of(new Property.Rural.Improvement("Casa sede", 1, 260d, "Bom"),
                                         new Property.Rural.Improvement("Curral de ordenha", 1, 450d, "Ótimo"),
                                         new Property.Rural.Improvement("Silo", 2, null, "Bom"),
@@ -175,13 +176,13 @@ final class PropertySeed {
                         .caracteristicas("Energia trifásica", "Solo corrigido")
                         .rural(new Property.Rural(
                                 460, 0, 460, 20, 96.0, 0d,
-                                Set.of("Plano"),
+                                conjunto("Plano"),
                                 "Latossolo vermelho", "Alta",
-                                Set.of("Agricultura"),
+                                conjunto("Agricultura"),
                                 List.of(new Property.Rural.Culture("Soja", "Cultura anual", 460, "2025/2026", "68 sacas/ha"),
                                         new Property.Rural.Culture("Milho safrinha", "Cultura anual", 420, "2025/2026", "165 sacas/ha")),
                                 null,
-                                Set.of("Poço artesiano"),
+                                conjunto("Poço artesiano"),
                                 List.of(new Property.Rural.Improvement("Galpão", 1, 380d, "Bom"),
                                         new Property.Rural.Improvement("Estradas internas", 1, null, "Bom")),
                                 new Property.Rural.Access("Asfalto", 5.0, 22, "Paracatu", true, true, true, true),
@@ -207,13 +208,13 @@ final class PropertySeed {
                         .caracteristicas("Armazém próprio", "Energia trifásica", "Curral")
                         .rural(new Property.Rural(
                                 930, 430, 500, 120, 210.0, 0d,
-                                Set.of("Plano", "Levemente ondulado"),
+                                conjunto("Plano", "Levemente ondulado"),
                                 "Latossolo vermelho", "Média",
-                                Set.of("Agricultura", "Pecuária de corte"),
+                                conjunto("Agricultura", "Pecuária de corte"),
                                 List.of(new Property.Rural.Culture("Soja", "Cultura anual", 500, "2025/2026", "62 sacas/ha"),
                                         new Property.Rural.Culture("Milho", "Cultura anual", 300, "2025/2026", "145 sacas/ha")),
-                                new Property.Rural.Livestock("Corte — recria", 680, 6, Set.of("Curral", "Balança")),
-                                Set.of("Rio", "Poço artesiano"),
+                                new Property.Rural.Livestock("Corte — recria", 680, 6, conjunto("Curral", "Balança")),
+                                conjunto("Rio", "Poço artesiano"),
                                 List.of(new Property.Rural.Improvement("Casa sede", 1, 220d, "Bom"),
                                         new Property.Rural.Improvement("Armazém", 1, 1800d, "Bom"),
                                         new Property.Rural.Improvement("Curral", 1, 300d, "Bom")),
@@ -238,12 +239,12 @@ final class PropertySeed {
                         .caracteristicas("Curral", "Divisão de pasto", "Energia trifásica")
                         .rural(new Property.Rural(
                                 620, 620, 0, 100, 144.0, 0d,
-                                Set.of("Ondulado"),
+                                conjunto("Ondulado"),
                                 "Cambissolo", "Média",
-                                Set.of("Pecuária de corte"),
+                                conjunto("Pecuária de corte"),
                                 List.of(),
-                                new Property.Rural.Livestock("Corte — recria e engorda", 900, 14, Set.of("Curral", "Balança", "Cocho")),
-                                Set.of("Rio", "Nascente"),
+                                new Property.Rural.Livestock("Corte — recria e engorda", 900, 14, conjunto("Curral", "Balança", "Cocho")),
+                                conjunto("Rio", "Nascente"),
                                 List.of(new Property.Rural.Improvement("Casa sede", 1, 180d, "Regular"),
                                         new Property.Rural.Improvement("Curral", 1, 260d, "Bom"),
                                         new Property.Rural.Improvement("Cercas divisórias", 14, null, "Bom")),
@@ -269,13 +270,13 @@ final class PropertySeed {
                         .caracteristicas("Energia trifásica", "Solo corrigido")
                         .rural(new Property.Rural(
                                 780, 0, 780, 200, 196.0, 0d,
-                                Set.of("Plano"),
+                                conjunto("Plano"),
                                 "Latossolo vermelho-escuro", "Alta",
-                                Set.of("Agricultura"),
+                                conjunto("Agricultura"),
                                 List.of(new Property.Rural.Culture("Soja", "Cultura anual", 780, "2025/2026", "66 sacas/ha"),
                                         new Property.Rural.Culture("Milho safrinha", "Cultura anual", 700, "2025/2026", "158 sacas/ha")),
                                 null,
-                                Set.of("Rio", "Poço artesiano"),
+                                conjunto("Rio", "Poço artesiano"),
                                 List.of(new Property.Rural.Improvement("Galpão", 1, 600d, "Bom"),
                                         new Property.Rural.Improvement("Casa sede", 1, 200d, "Bom")),
                                 new Property.Rural.Access("Asfalto", 7.0, 20, "Catalão", true, true, true, true),
@@ -300,13 +301,13 @@ final class PropertySeed {
                         .caracteristicas("Pivô central", "Armazém próprio", "Energia trifásica")
                         .rural(new Property.Rural(
                                 1120, 500, 620, 280, 280.0, 240.0,
-                                Set.of("Plano", "Levemente ondulado"),
+                                conjunto("Plano", "Levemente ondulado"),
                                 "Latossolo vermelho-amarelo", "Alta",
-                                Set.of("Agricultura", "Pecuária de corte"),
+                                conjunto("Agricultura", "Pecuária de corte"),
                                 List.of(new Property.Rural.Culture("Algodão", "Cultura anual", 380, "2025/2026", "280 @/ha"),
                                         new Property.Rural.Culture("Soja", "Cultura anual", 240, "2025/2026", "64 sacas/ha")),
-                                new Property.Rural.Livestock("Corte", 600, 8, Set.of("Curral", "Balança")),
-                                Set.of("Rio", "Poço artesiano", "Irrigação"),
+                                new Property.Rural.Livestock("Corte", 600, 8, conjunto("Curral", "Balança")),
+                                conjunto("Rio", "Poço artesiano", "Irrigação"),
                                 List.of(new Property.Rural.Improvement("Casa sede", 1, 300d, "Ótimo"),
                                         new Property.Rural.Improvement("Armazém", 1, 2200d, "Bom"),
                                         new Property.Rural.Improvement("Galpão de máquinas", 1, 700d, "Bom"),

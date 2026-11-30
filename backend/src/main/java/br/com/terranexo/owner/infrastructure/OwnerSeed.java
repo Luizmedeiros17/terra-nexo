@@ -7,12 +7,12 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 /** Carga inicial de proprietários de exemplo, dentro das 7 cidades atendidas pelo Terra Nexo. */
-final class OwnerSeed {
+public final class OwnerSeed {
 
     private OwnerSeed() {
     }
 
-    static List<Owner> carregar() {
+    public static List<Owner> carregar() {
         OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
         return List.of(
                 new Owner("prop-001", Owner.TipoPessoa.FISICA, "Antônio Ferreira Campos", "123.456.789-00",

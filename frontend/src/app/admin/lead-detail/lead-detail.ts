@@ -14,7 +14,7 @@ import { LeadDetail } from '../../shared/models/lead.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, RouterLink, DatePipe],
   templateUrl: './lead-detail.html',
-  styleUrl: './lead-detail.css',
+  styleUrls: ['../shared/admin-detalhe.css', './lead-detail.css'],
 })
 export class LeadDetailPage {
   private readonly api = inject(LeadApiService);

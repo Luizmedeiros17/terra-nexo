@@ -4,17 +4,19 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Porta de acesso à base de prospecção. A implementação atual é em memória,
- * carregada do mesmo dado normalizado usado em docs/prospeccao/db/prospeccao.db
- * (ver docs/prospeccao/db/V1__create_prospeccao_schema.sql para a versão
- * PostgreSQL, pronta para virar Flyway migration quando o backend adotar
- * persistência — a troca não afeta os pacotes {@code application} e {@code api}).
+ * Porta de acesso à base de prospecção. Implementação: PostgreSQL
+ * ({@code JdbcPartnerRepository}, schema em
+ * {@code src/main/resources/db/migration}) — os pacotes {@code application} e
+ * {@code api} não dependem da tecnologia de persistência.
  */
 public interface PartnerRepository {
 
     List<Partner> findAll();
 
     Optional<Partner> findById(String id);
+
+    /** Busca pelo CNPJ comparando só os dígitos (ignora a máscara). */
+    Optional<Partner> findByCnpj(String cnpj);
 
     List<Partner> findByMunicipio(String municipio);
 

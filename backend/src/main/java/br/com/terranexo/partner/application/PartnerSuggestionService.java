@@ -7,6 +7,7 @@ import br.com.terranexo.partner.domain.Segment;
 import br.com.terranexo.property.domain.Category;
 import br.com.terranexo.property.domain.Property;
 import br.com.terranexo.property.domain.PropertyRepository;
+import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
@@ -34,7 +35,7 @@ public class PartnerSuggestionService {
 
     public List<Partner> sugerirParaImovel(String imovelId, int limite) {
         Property imovel = propertyRepository.findById(imovelId)
-                .orElseThrow(() -> new IllegalArgumentException("Imóvel não encontrado: " + imovelId));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Imóvel não encontrado: " + imovelId));
 
         boolean rural = imovel.categoria() == Category.RURAL;
         String municipio = imovel.endereco().municipio();

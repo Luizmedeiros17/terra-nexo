@@ -13,7 +13,7 @@ import { OwnerDetail } from '../../shared/models/owner.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, DatePipe],
   templateUrl: './owner-detail.html',
-  styleUrl: './owner-detail.css',
+  styleUrls: ['../shared/admin-detalhe.css', './owner-detail.css'],
 })
 export class OwnerDetailPage {
   private readonly api = inject(OwnerApiService);

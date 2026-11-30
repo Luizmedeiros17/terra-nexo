@@ -12,7 +12,7 @@ import { BrokerCard } from '../../shared/models/broker.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
   templateUrl: './broker-list.html',
-  styleUrl: './broker-list.css',
+  styleUrls: ['../shared/admin-lista.css', './broker-list.css'],
 })
 export class BrokerList {
   private readonly api = inject(BrokerApiService);

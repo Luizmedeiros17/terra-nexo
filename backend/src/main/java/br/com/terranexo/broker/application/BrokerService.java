@@ -6,6 +6,8 @@ import br.com.terranexo.broker.domain.BrokerRepository;
 import br.com.terranexo.property.domain.Property;
 import br.com.terranexo.property.domain.PropertyRepository;
 import br.com.terranexo.shared.text.Textos;
+import br.com.terranexo.shared.api.ConflitoException;
+import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -70,7 +72,7 @@ public class BrokerService {
 
     public Broker atualizar(String id, CreateBrokerRequest req) {
         Broker existente = repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Corretor não encontrado: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Corretor não encontrado: " + id));
         Broker atualizado = existente.comAtualizacao(req.nome(), req.cargo(), req.creci(), req.foto(), req.bio(),
                 req.especialidades() == null ? List.of() : req.especialidades(),
                 req.regioes() == null ? List.of() : req.regioes(),
@@ -78,9 +80,21 @@ public class BrokerService {
         return repository.save(atualizado);
     }
 
+    /**
+     * Exclui o corretor. Bloqueado (409) enquanto houver imóveis sob sua
+     * responsabilidade — a chave estrangeira {@code imovel.corretor_id} é
+     * RESTRICT; transfira os imóveis ou apenas desative o corretor.
+     */
     public void excluir(String id) {
-        if (repository.findById(id).isEmpty()) {
-            throw new IllegalArgumentException("Corretor não encontrado: " + id);
+        Broker corretor = repository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Corretor não encontrado: " + id));
+        long imoveis = propertyRepository.findAll().stream()
+                .filter(p -> corretor.slug().equals(p.corretorSlug()))
+                .count();
+        if (imoveis > 0) {
+            throw new ConflitoException("O corretor " + corretor.nome() + " é responsável por " + imoveis
+                    + (imoveis == 1 ? " imóvel" : " imóveis")
+                    + ". Transfira-os para outro corretor ou desative o cadastro em vez de excluir.");
         }
         repository.deleteById(id);
     }

@@ -4,6 +4,8 @@ import br.com.terranexo.owner.api.dto.CreateOwnerRequest;
 import br.com.terranexo.owner.domain.Owner;
 import br.com.terranexo.owner.domain.OwnerRepository;
 import br.com.terranexo.shared.text.Textos;
+import br.com.terranexo.shared.api.ConflitoException;
+import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -47,6 +49,7 @@ public class OwnerService {
     }
 
     public Owner criar(CreateOwnerRequest req) {
+        garantirDocumentoUnico(req.documento(), null);
         String id = repository.proximoId();
         OffsetDateTime agora = OffsetDateTime.now(clock);
         Owner novo = new Owner(id, tipoPessoa(req.tipoPessoa()), req.nome(), req.documento(), req.email(),
@@ -58,7 +61,8 @@ public class OwnerService {
 
     public Owner atualizar(String id, CreateOwnerRequest req) {
         Owner existente = repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Proprietário não encontrado: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Proprietário não encontrado: " + id));
+        garantirDocumentoUnico(req.documento(), id);
         Owner atualizado = existente.comAtualizacao(tipoPessoa(req.tipoPessoa()), req.nome(), req.documento(),
                 req.email(), req.telefone(), req.telefoneAlternativo(), enderecoDe(req),
                 req.imoveisVinculados() == null ? List.of() : req.imoveisVinculados(),
@@ -68,9 +72,19 @@ public class OwnerService {
 
     public void excluir(String id) {
         if (repository.findById(id).isEmpty()) {
-            throw new IllegalArgumentException("Proprietário não encontrado: " + id);
+            throw new RecursoNaoEncontradoException("Proprietário não encontrado: " + id);
         }
         repository.deleteById(id);
+    }
+
+    /** CPF/CNPJ é chave única (comparada só pelos dígitos) — mensagem clara antes de bater no banco. */
+    private void garantirDocumentoUnico(String documento, String idAtual) {
+        repository.findByDocumento(documento)
+                .filter(outro -> !outro.id().equals(idAtual))
+                .ifPresent(outro -> {
+                    throw new ConflitoException("Já existe um proprietário com este CPF/CNPJ: "
+                            + outro.nome() + " (" + outro.id() + ").");
+                });
     }
 
     private Owner.Address enderecoDe(CreateOwnerRequest req) {

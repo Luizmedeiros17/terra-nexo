@@ -17,10 +17,9 @@ import java.util.UUID;
 /**
  * Armazenamento dos arquivos de fotos e vídeos enviados pelo painel administrativo.
  *
- * <p>Assim como as demais persistências do protótipo, os arquivos ficam em disco
- * local do container ({@code /tmp}, gravável sem privilégios extras) e são
- * perdidos ao recriar o container — mesma regra do restante dos dados (ver
- * {@link br.com.terranexo.property.infrastructure.InMemoryPropertyRepository}).
+ * <p>Os arquivos ficam no diretório {@code terranexo.midias.diretorio}; no Docker
+ * ele é um volume nomeado, de modo que fotos e vídeos sobrevivem à recriação do
+ * container junto com os registros de {@code imovel_midia} no PostgreSQL.
  * Servidos de volta via {@code /api/v1/midias/**} (ver WebConfig).</p>
  */
 @Service

@@ -11,12 +11,12 @@ import java.util.List;
  * compunham a vitrine pública original e o corretor real da plataforma
  * (Luiz Medeiros — Corretor Remax Prime), conforme decidido em 28/08/2026.
  */
-final class BrokerSeed {
+public final class BrokerSeed {
 
     private BrokerSeed() {
     }
 
-    static List<Broker> carregar() {
+    public static List<Broker> carregar() {
         OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
         return List.of(
                 new Broker("cor-001", "luiz-medeiros", "Luiz Medeiros", "Corretor Remax Prime",

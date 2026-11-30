@@ -4,6 +4,7 @@ import br.com.terranexo.lead.api.dto.CreateLeadRequest;
 import br.com.terranexo.lead.domain.Lead;
 import br.com.terranexo.lead.domain.LeadRepository;
 import br.com.terranexo.shared.text.Textos;
+import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,8 +18,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Captação e gestão de leads (seção 17). No protótipo os leads ficam em
- * memória; a notificação por e-mail entra junto do módulo administrativo.
+ * Captação e gestão de leads (seção 17). Persistidos no PostgreSQL; a
+ * notificação por e-mail entra junto do módulo administrativo.
  */
 @Service
 public class LeadService {
@@ -94,7 +95,7 @@ public class LeadService {
     /** Atualiza os dados de contato de um lead. Não mexe em etapa nem em responsável. */
     public Lead atualizar(String id, CreateLeadRequest req) {
         Lead existente = repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Lead não encontrado: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Lead não encontrado: " + id));
         Lead atualizado = existente.comEdicao(req.nome(), req.email(), req.telefone(), req.mensagem(),
                 req.melhorHorario(), existente.responsavel(), OffsetDateTime.now(clock));
         return repository.save(atualizado);
@@ -103,14 +104,14 @@ public class LeadService {
     /** Atualiza a etapa do funil e/ou o responsável pela distribuição do lead. */
     public Lead atualizarEtapa(String id, Lead.Stage novaEtapa, String responsavel) {
         Lead existente = repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Lead não encontrado: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Lead não encontrado: " + id));
         Lead atualizado = existente.comEtapa(novaEtapa, responsavel, OffsetDateTime.now(clock));
         return repository.save(atualizado);
     }
 
     public void excluir(String id) {
         if (repository.findById(id).isEmpty()) {
-            throw new IllegalArgumentException("Lead não encontrado: " + id);
+            throw new RecursoNaoEncontradoException("Lead não encontrado: " + id);
         }
         repository.deleteById(id);
     }

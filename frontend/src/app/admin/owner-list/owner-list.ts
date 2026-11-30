@@ -12,7 +12,7 @@ import { OwnerCard } from '../../shared/models/owner.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
   templateUrl: './owner-list.html',
-  styleUrl: './owner-list.css',
+  styleUrls: ['../shared/admin-lista.css', './owner-list.css'],
 })
 export class OwnerList {
   private readonly api = inject(OwnerApiService);

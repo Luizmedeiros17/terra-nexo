@@ -5,6 +5,17 @@ spring:
     default-property-inclusion: non_null
     serialization:
       write-dates-as-timestamps: false
+  # Banco de dados — PostgreSQL. Credenciais sobrescritas por ambiente (docker-compose.yml).
+  datasource:
+    url: ${TERRANEXO_DB_URL:jdbc:postgresql://localhost:5432/terranexo}
+    username: ${TERRANEXO_DB_USER:terranexo}
+    password: ${TERRANEXO_DB_PASSWORD:terranexo}
+    hikari:
+      maximum-pool-size: 10
+  flyway:
+    # Schema versionado em src/main/resources/db/migration (V1__schema_inicial.sql...)
+    enabled: true
+    locations: classpath:db/migration
   servlet:
     multipart:
       max-file-size: 90MB
@@ -22,9 +33,14 @@ terranexo:
     # Origens do portal — sobrescrever por ambiente (TERRANEXO_CORS_ALLOWED_ORIGINS)
     allowed-origins: http://localhost:4000,http://localhost:4200,http://localhost:8088
   midias:
-    # Onde as fotos/vídeos enviados pelo painel ficam gravados — efêmero, como o
-    # restante da persistência do protótipo (some ao recriar o container).
+    # Onde as fotos/vídeos enviados pelo painel ficam gravados. No Docker aponta
+    # para um volume nomeado (ver docker-compose.yml), para sobreviver à recriação
+    # do container junto com o banco.
     diretorio: ${TERRANEXO_MIDIAS_DIR:/tmp/terranexo-midias}
+  carga-inicial:
+    # Popula corretores, imóveis, proprietários e parceiros de exemplo na primeira
+    # subida (uma única vez por módulo — ver tabela carga_inicial).
+    habilitada: ${TERRANEXO_CARGA_INICIAL:true}
 
 management:
   endpoints:

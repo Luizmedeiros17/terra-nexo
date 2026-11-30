@@ -8,6 +8,7 @@ import br.com.terranexo.property.domain.Property;
 import br.com.terranexo.property.domain.PropertyRepository;
 import br.com.terranexo.property.domain.PropertyStatus;
 import br.com.terranexo.shared.text.Textos;
+import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -76,7 +77,7 @@ public class AdminPropertyController {
         return repository.findAll().stream()
                 .filter(p -> situacao == null || p.situacao().name().equalsIgnoreCase(situacao))
                 .filter(p -> categoria == null || p.categoria().name().equalsIgnoreCase(categoria))
-                .filter(p -> corretor == null || p.corretorSlug().equalsIgnoreCase(corretor))
+                .filter(p -> corretor == null || corretor.equalsIgnoreCase(p.corretorSlug()))
                 .filter(p -> municipio == null || Textos.normalizar(p.endereco().municipio()).equals(Textos.normalizar(municipio)))
                 .filter(p -> q == null || q.isBlank()
                         || Textos.normalizar(p.titulo() + " " + p.codigo()).contains(Textos.normalizar(q)))
@@ -97,7 +98,7 @@ public class AdminPropertyController {
     @Operation(summary = "Dados brutos de um imóvel, no formato do formulário de cadastro/edição")
     public CreatePropertyRequest detalhe(@PathVariable String id) {
         Property imovel = repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Imóvel não encontrado: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Imóvel não encontrado: " + id));
         return mapper.toEditRequest(imovel);
     }
 

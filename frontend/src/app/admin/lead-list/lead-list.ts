@@ -12,7 +12,7 @@ import { LeadCard } from '../../shared/models/lead.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
   templateUrl: './lead-list.html',
-  styleUrl: './lead-list.css',
+  styleUrls: ['../shared/admin-lista.css', './lead-list.css'],
 })
 export class LeadList {
   private readonly api = inject(LeadApiService);

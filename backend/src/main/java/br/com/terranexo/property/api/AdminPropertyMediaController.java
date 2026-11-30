@@ -4,6 +4,7 @@ import br.com.terranexo.property.api.dto.MediaResponse;
 import br.com.terranexo.property.application.PropertyMediaService;
 import br.com.terranexo.property.domain.Property;
 import br.com.terranexo.property.domain.PropertyRepository;
+import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
@@ -45,7 +46,7 @@ public class AdminPropertyMediaController {
     @Operation(summary = "Listar a galeria de fotos e vídeos de um imóvel")
     public List<MediaResponse> listar(@PathVariable String id) {
         Property imovel = repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Imóvel não encontrado: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Imóvel não encontrado: " + id));
         return paraResposta(imovel);
     }
 

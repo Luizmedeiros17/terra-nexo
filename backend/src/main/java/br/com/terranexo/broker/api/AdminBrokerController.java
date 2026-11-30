@@ -5,6 +5,7 @@ import br.com.terranexo.broker.api.dto.BrokerDetailResponse;
 import br.com.terranexo.broker.api.dto.CreateBrokerRequest;
 import br.com.terranexo.broker.application.BrokerService;
 import br.com.terranexo.broker.domain.Broker;
+import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -55,7 +56,7 @@ public class AdminBrokerController {
     @Operation(summary = "Detalhe de um corretor")
     public BrokerDetailResponse detalhe(@PathVariable String id) {
         Broker broker = service.buscarPorId(id)
-                .orElseThrow(() -> new IllegalArgumentException("Corretor não encontrado: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Corretor não encontrado: " + id));
         long imoveis = service.carteiraPorSlug().getOrDefault(broker.slug(), 0L);
         return mapper.toDetail(broker, imoveis);
     }

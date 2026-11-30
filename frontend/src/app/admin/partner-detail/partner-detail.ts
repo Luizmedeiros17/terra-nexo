@@ -13,7 +13,7 @@ import { PartnerDetail } from '../../shared/models/partner.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './partner-detail.html',
-  styleUrl: './partner-detail.css',
+  styleUrls: ['../shared/admin-detalhe.css', './partner-detail.css'],
 })
 export class PartnerDetailPage {
   private readonly api = inject(PartnerApiService);

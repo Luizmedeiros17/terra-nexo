@@ -6,6 +6,7 @@ import br.com.terranexo.lead.api.dto.LeadDetailResponse;
 import br.com.terranexo.lead.api.dto.UpdateLeadStageRequest;
 import br.com.terranexo.lead.application.LeadService;
 import br.com.terranexo.lead.domain.Lead;
+import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -59,7 +60,7 @@ public class AdminLeadController {
     @Operation(summary = "Detalhe de um lead")
     public LeadDetailResponse detalhe(@PathVariable String id) {
         Lead lead = service.buscarPorId(id)
-                .orElseThrow(() -> new IllegalArgumentException("Lead não encontrado: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Lead não encontrado: " + id));
         return mapper.toDetail(lead);
     }
 

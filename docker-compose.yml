@@ -3,6 +3,30 @@
 # conforme a seção 29 da especificação.
 
 services:
+  # Banco de dados relacional — dados persistem no volume terranexo-pgdata.
+  db:
+    image: postgres:16-alpine
+    container_name: terranexo-db
+    environment:
+      POSTGRES_DB: terranexo
+      POSTGRES_USER: ${TERRANEXO_DB_USER:-terranexo}
+      POSTGRES_PASSWORD: ${TERRANEXO_DB_PASSWORD:-terranexo}
+    volumes:
+      - terranexo-pgdata:/var/lib/postgresql/data
+      # Cria também o banco terranexo_teste (usado só pelos testes automatizados)
+      - ./backend/db/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      # Só na máquina local, para inspeção (psql/DBeaver)
+      - "127.0.0.1:15432:5432"
+    networks:
+      - terranexo
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d terranexo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   backend:
     build: ./backend
     image: terranexo-api:latest
@@ -11,6 +35,16 @@ services:
       # Origens autorizadas a chamar a API diretamente (seção 21)
       TERRANEXO_CORS_ALLOWED_ORIGINS: http://localhost:4000,http://localhost:4200
       JAVA_OPTS: -XX:MaxRAMPercentage=70 -XX:+UseSerialGC
+      TERRANEXO_DB_URL: jdbc:postgresql://db:5432/terranexo
+      TERRANEXO_DB_USER: ${TERRANEXO_DB_USER:-terranexo}
+      TERRANEXO_DB_PASSWORD: ${TERRANEXO_DB_PASSWORD:-terranexo}
+      TERRANEXO_MIDIAS_DIR: /var/lib/terranexo/midias
+    volumes:
+      # Fotos/vídeos enviados sobrevivem à recriação do container
+      - terranexo-midias:/var/lib/terranexo/midias
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
       # Exposto apenas para inspeção e OpenAPI em desenvolvimento (http://localhost:18080/docs).
       # O portal não usa esta porta: fala com o backend pela rede interna.
@@ -47,3 +81,7 @@ services:
 networks:
   terranexo:
     driver: bridge
+
+volumes:
+  terranexo-pgdata:
+  terranexo-midias:

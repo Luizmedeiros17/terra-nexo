@@ -6,6 +6,8 @@ import br.com.terranexo.partner.domain.PartnerRepository;
 import br.com.terranexo.partner.domain.ProspectStatus;
 import br.com.terranexo.partner.domain.Segment;
 import br.com.terranexo.shared.text.Textos;
+import br.com.terranexo.shared.api.ConflitoException;
+import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -59,7 +61,7 @@ public class PartnerService {
     /** Atualiza o status corrente e acrescenta o evento ao histórico (auditoria do funil). */
     public Partner atualizarStatus(String id, ProspectStatus novoStatus, String responsavel, String observacao) {
         Partner atual = repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Parceiro não encontrado: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Parceiro não encontrado: " + id));
         OffsetDateTime agora = OffsetDateTime.now(clock);
         Partner atualizado = atual.comNovoStatus(novoStatus, responsavel, observacao, LocalDate.now(clock), agora);
         return repository.save(atualizado);
@@ -67,6 +69,7 @@ public class PartnerService {
 
     /** Cadastra um novo parceiro/prospect. Começa sempre em NAO_INICIADO. */
     public Partner criar(CreatePartnerRequest req) {
+        garantirCnpjUnico(req.cnpj(), null);
         String id = repository.proximoId();
         LocalDate dataColeta = dataOuHoje(req.dataColeta());
         OffsetDateTime agora = OffsetDateTime.now(clock);
@@ -81,7 +84,8 @@ public class PartnerService {
     /** Atualiza os dados cadastrais de um parceiro. Não mexe em status nem no histórico do funil. */
     public Partner atualizar(String id, CreatePartnerRequest req) {
         Partner existente = repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Parceiro não encontrado: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Parceiro não encontrado: " + id));
+        garantirCnpjUnico(req.cnpj(), id);
         LocalDate dataColeta = dataOuHoje(req.dataColeta());
 
         Partner atualizado = construir(req, existente.id(), existente.status(), dataColeta,
@@ -107,9 +111,19 @@ public class PartnerService {
     /** Exclui um parceiro. Lança se o id não existir, para diferenciar de "nada a fazer". */
     public void excluir(String id) {
         if (repository.findById(id).isEmpty()) {
-            throw new IllegalArgumentException("Parceiro não encontrado: " + id);
+            throw new RecursoNaoEncontradoException("Parceiro não encontrado: " + id);
         }
         repository.deleteById(id);
+    }
+
+    /** CNPJ é chave única (comparada só pelos dígitos) — mensagem clara antes de bater no banco. */
+    private void garantirCnpjUnico(String cnpj, String idAtual) {
+        repository.findByCnpj(cnpj)
+                .filter(outro -> !outro.id().equals(idAtual))
+                .ifPresent(outro -> {
+                    throw new ConflitoException("Já existe um parceiro com este CNPJ: "
+                            + outro.nomeFantasia() + " (" + outro.id() + ").");
+                });
     }
 
     private List<Partner.Titular> titularesDe(List<CreatePartnerRequest.Titular> titulares) {

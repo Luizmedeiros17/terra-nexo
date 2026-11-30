@@ -12,7 +12,7 @@ import { PartnerCard, PartnerResumo } from '../../shared/models/partner.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
   templateUrl: './partner-list.html',
-  styleUrl: './partner-list.css',
+  styleUrls: ['../shared/admin-lista.css', './partner-list.css'],
 })
 export class PartnerList {
   private readonly api = inject(PartnerApiService);

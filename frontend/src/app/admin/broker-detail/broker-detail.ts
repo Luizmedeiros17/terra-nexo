@@ -13,7 +13,7 @@ import { BrokerDetail } from '../../shared/models/broker.model';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, DatePipe],
   templateUrl: './broker-detail.html',
-  styleUrl: './broker-detail.css',
+  styleUrls: ['../shared/admin-detalhe.css', './broker-detail.css'],
 })
 export class BrokerDetailPage {
   private readonly api = inject(BrokerApiService);
@@ -42,10 +42,11 @@ export class BrokerDetailPage {
     this.excluindo.set(true);
     this.api.excluir(c.id).subscribe({
       next: () => this.router.navigateByUrl('/admin/corretores'),
-      error: () => {
+      error: (resposta) => {
         this.excluindo.set(false);
         if (typeof window !== 'undefined') {
-          window.alert('Não foi possível excluir este corretor. Ele pode ter imóveis vinculados.');
+          // 409 do backend explica o motivo (ex.: imóveis vinculados ao corretor).
+          window.alert(resposta?.error?.erro ?? 'Não foi possível excluir este corretor. Ele pode ter imóveis vinculados.');
         }
       },
     });

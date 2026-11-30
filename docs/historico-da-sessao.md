@@ -448,12 +448,53 @@ Formosa, Luziânia, Cristalina, Catalão, João Pinheiro); marca própria
   Dados de teste removidos (owners=3, brokers=5, leads=0).
 - Playwright em 10 páginas públicas/admin: zero erros de console/página/HTTP.
 
-## 3. Pendências encontradas (não alteradas)
-1. `resumoRural` lista recursos hídricos em ordem aleatória a cada reinício do
-   backend: o seed usa `Set.of(...)`, cuja ordem de iteração muda por execução
-   da JVM. Correção sugerida: `LinkedHashSet`/ordenar ao montar o resumo.
-2. GET de registro inexistente responde 400 (os services lançam
-   `IllegalArgumentException`) em vez de 404.
-3. CSS do admin continua duplicado por componente (`.bloco`, `.tabela`,
-   `.filtros`...) — candidato a uma folha compartilhada, exige verificação
-   visual página a página.
+## 3. Correções das pendências encontradas na refatoração
+
+1. **Ordem aleatória de listas do imóvel** (recursos hídricos, terreno,
+   atividades, características...). `Set.of`/`Set.copyOf` têm ordem de
+   iteração sorteada a cada execução da JVM. Novo `shared/util/Colecoes.conjunto()`
+   (LinkedHashSet imutável) usado no seed (28 trocas), em
+   `PropertyAdminService` e em `PropertyBuilder`. Agora a ordem é a escrita no
+   seed / digitada no formulário. Verificado: 4 reinícios com ordem idêntica e
+   PUT via admin com lista reordenada devolvendo a mesma ordem.
+2. **404 para registro inexistente.** Nova `shared/api/RecursoNaoEncontradoException`
+   (subclasse de `IllegalArgumentException`, então nada que já a tratasse
+   quebra), mapeada para 404 no `ApiExceptionHandler`; 23 pontos
+   "... não encontrado" trocados. Verificado em GET/DELETE/PATCH de corretor,
+   proprietário, parceiro, lead, imóvel, mídias e sugestões; validação e enum
+   inválido continuam 400.
+3. **CSS do admin deduplicado.** Regras idênticas entre corretores, leads,
+   proprietários e parceiros foram para `admin/shared/admin-lista.css`,
+   `admin-formulario.css` e `admin-detalhe.css`, incluídas via `styleUrls`
+   antes do CSS do componente (encapsulamento mantido). −1.373 linhas
+   duplicadas. Imóveis e dashboard mantêm CSS próprio (divergem demais).
+   Verificado por comparação pixel a pixel (pixelmatch, threshold 0) de 20
+   telas do admin em 1366px e 400px antes/depois: 40/40 idênticas.
+
+## 4. Pendências
+- Valor de enum inválido em filtros/PATCH devolve a mensagem crua do Java
+  ("No enum constant ..."), poderia ser uma mensagem amigável.
+
+# Sessão de 30/11/2026
+
+## Persistência em PostgreSQL (substitui os repositórios em memória)
+
+- **Antes:** 5 repositórios em memória — tudo se perdia ao reiniciar; protocolo de lead voltava a `TN-AAAA-0001` a cada restart (protocolos repetidos); ids `maior+1` sujeitos a corrida; vínculos sem integridade (imóvel→corretor por slug, lead→imóvel por código, proprietário→imóveis como lista de códigos).
+- **Agora:** PostgreSQL 16 (serviço `db` no docker-compose, volume `terranexo-pgdata`) + Flyway (`backend/src/main/resources/db/migration/V1__schema_inicial.sql`) + repositórios `Jdbc*Repository` (Spring `JdbcClient`).
+- **Schema em 3FN, 25 tabelas:** `municipio` (referência compartilhada); `corretor` (+`_especialidade`, `_regiao`); `imovel` (+`_caracteristica`, `_midia`, `_urbano`, `_urbano_transporte`, `_rural`, `_rural_terreno`, `_rural_atividade`, `_rural_recurso_hidrico`, `_rural_cultura`, `_rural_benfeitoria`, `_rural_pecuaria`, `_rural_pecuaria_estrutura`); `proprietario` + N:N `proprietario_imovel`; `lead`; `parceiro` (+`_titular`, `_contato`, `_status_historico`); `carga_inicial` (controle técnico).
+- **Chaves:** sequences para todos os ids/códigos/protocolos; únicos em slug de corretor/imóvel, código de imóvel, protocolo, CPF/CNPJ (só dígitos), município (nome sem caixa + UF), uma capa por imóvel. FKs: corretor com imóveis → exclusão bloqueada (409); imóvel excluído → lead mantido com vínculo nulo; filhas em cascata.
+- **Regras novas:** imóvel com corretor inexistente → 400; vínculo de proprietário/lead com imóvel inexistente → 400; CPF/CNPJ duplicado → 409; slug repetido recebe o código como sufixo. Novo CRUD `/api/v1/admin/municipios`.
+- **Mídias:** volume `terranexo-midias` (`/var/lib/terranexo/midias`) — arquivos sobrevivem junto com o banco.
+- **Carga inicial:** seeds gravados uma única vez por módulo (tabela `carga_inicial`); excluir dados de exemplo não os faz voltar.
+
+### Validação
+- `docker compose build backend` OK; stack subiu healthy; Flyway aplicou V1; carga inicial: 5 corretores, 9 imóveis, 16 mídias, 3 proprietários, 77 parceiros, 7 municípios.
+- Lead criado via portal (porta 4000) sobreviveu a `docker compose restart backend`; removido depois.
+- 25 testes automatizados (JUnit + MockMvc) contra PostgreSQL real, banco isolado `terranexo_teste`: estrutura/normalização (7), round-trip dos seeds (5), CRUD por API de todos os recursos + integridade (12), concorrência de chaves (1). Todos passaram.
+- Como rodar os testes (na pasta `backend`, com a stack no ar):
+  `docker run --rm --network terranexo-main_terranexo -v "$(pwd -W):/build" -v terranexo-m2:/root/.m2 -w /build maven:3.9-eclipse-temurin-21 mvn -B test`
+
+### Pendências honestas
+- Frontend não foi alterado nem testado no navegador nesta sessão (apenas HTTP 200 nas páginas). Mensagens novas (400/409) aparecem pelo tratamento de erro existente.
+- `lead.responsavel` e responsável do histórico de parceiro continuam texto livre (a tela é texto livre); `CreatePropertyRequest.proprietario` segue sem uso.
+- Rede desta máquina (VPN) derrubou o DNS do Docker várias vezes durante o build; o Dockerfile agora usa cache Maven do BuildKit para retomar downloads.

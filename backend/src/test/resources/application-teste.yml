@@ -1,0 +1,8 @@
+# Perfil dos testes automatizados: PostgreSQL real, banco isolado terranexo_teste
+# (criado por backend/db/init/01-banco-de-testes.sql). Nunca aponta para o banco de produção.
+spring:
+  datasource:
+    url: ${TERRANEXO_TEST_DB_URL:jdbc:postgresql://db:5432/terranexo_teste}
+terranexo:
+  midias:
+    diretorio: /tmp/terranexo-midias-teste

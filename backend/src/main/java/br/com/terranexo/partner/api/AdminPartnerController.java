@@ -10,6 +10,7 @@ import br.com.terranexo.partner.application.PartnerSuggestionService;
 import br.com.terranexo.partner.domain.Partner;
 import br.com.terranexo.partner.domain.ProspectStatus;
 import br.com.terranexo.partner.domain.Segment;
+import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -72,7 +73,7 @@ public class AdminPartnerController {
     @Operation(summary = "Detalhe de um parceiro/prospect, incluindo sócios, contatos e histórico de status")
     public PartnerDetailResponse detalhe(@PathVariable String id) {
         Partner partner = service.buscarPorId(id)
-                .orElseThrow(() -> new IllegalArgumentException("Parceiro não encontrado: " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Parceiro não encontrado: " + id));
         return mapper.toDetail(partner);
     }
 

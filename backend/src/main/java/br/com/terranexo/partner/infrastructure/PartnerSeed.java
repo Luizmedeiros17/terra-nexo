@@ -14,17 +14,17 @@ import java.util.List;
  * (classpath), gerado por docs/prospeccao/db/export_backend_seed.py a partir do
  * banco normalizado docs/prospeccao/db/prospeccao.db.
  *
- * <p>Substituível por Flyway + tabelas {@code prospeccao.*} sem alterar as
- * demais camadas — ver V1__create_prospeccao_schema.sql.</p>
+ * <p>Gravada no PostgreSQL uma única vez, na primeira subida, por
+ * {@code CargaInicialBanco} (tabelas {@code parceiro*}).</p>
  */
-final class PartnerSeed {
+public final class PartnerSeed {
 
     private static final String RECURSO = "/partners-seed.json";
 
     private PartnerSeed() {
     }
 
-    static List<Partner> carregar() {
+    public static List<Partner> carregar() {
         ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule())
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
         try (InputStream in = PartnerSeed.class.getResourceAsStream(RECURSO)) {
