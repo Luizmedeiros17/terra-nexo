@@ -554,3 +554,52 @@
   flex-wrap: wrap;
   margin-top: 1.4rem;
 }
+
+/* ---- Área de envio de fotos e vídeos (arquivos, pasta ou arrastar e soltar) ---- */
+.upload-area {
+  border: 2px dashed var(--c-border, #d8d2c4);
+  border-radius: var(--r-md, 12px);
+  padding: 1.25rem;
+  text-align: center;
+  margin-bottom: 1rem;
+  transition: border-color .15s, background-color .15s;
+}
+
+.upload-area.is-arrastando {
+  border-color: #00929d;
+  background: color-mix(in srgb, #00929d 8%, transparent);
+}
+
+.upload-area p {
+  margin: 0 0 .75rem;
+}
+
+.upload-area__botoes {
+  display: flex;
+  gap: .75rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.upload-area__progresso {
+  margin: .75rem 0 0 !important;
+  font-size: var(--t-sm);
+  color: #00929d;
+  font-weight: 600;
+}
+
+.avisos-midia {
+  margin: 0 0 1rem;
+  padding-left: 1.1rem;
+  color: #a15c00;
+  font-size: var(--t-sm);
+}
+
+.midia-item__nome {
+  flex: 1 1 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-xs);
+  color: var(--c-muted);
+}

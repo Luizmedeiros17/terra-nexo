@@ -106,7 +106,8 @@ export interface NovoImovel {
 
   corretorSlug?: string | null;
   corretorNome?: string | null;
-  proprietario?: string | null;
+  /** Ids dos proprietários vinculados (N:N). Ausente/null = backend mantém os vínculos atuais. */
+  proprietarioIds?: string[] | null;
 
   destaque: boolean;
   exclusivo: boolean;
@@ -186,4 +187,32 @@ export interface NovoImovel {
     fonteInformacao?: string | null;
     dataReferencia?: string | null;
   } | null;
+}
+
+/** Município da tabela de referência (`/admin/municipios`). */
+export interface Municipio {
+  id: number;
+  nome: string;
+  uf: string;
+}
+
+/** Imóvel com as entidades ligadas a ele (`/admin/properties/{id}/relacionamentos`). */
+export interface ImovelRelacionamentos {
+  imovel: {
+    id: string;
+    codigo: string;
+    titulo: string;
+    categoria: string;
+    tipo: string;
+    situacao: string;
+    situacaoRotulo: string;
+    visivelNoPortal: boolean;
+    url: string;
+  };
+  corretor?: { id: string; slug: string; nome: string; creci?: string; telefone?: string; email?: string; ativo: boolean };
+  municipio?: Municipio;
+  proprietarios: { id: string; nome: string; tipoPessoa: string; documento?: string; telefone?: string; email?: string }[];
+  leads: { id: string; protocolo: string; nome: string; etapa: string; etapaRotulo: string; origemRotulo: string; criadoEm: string }[];
+  fotos: number;
+  videos: number;
 }

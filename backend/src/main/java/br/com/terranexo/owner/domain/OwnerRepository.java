@@ -22,6 +22,15 @@ public interface OwnerRepository {
     /** Remove o proprietário. Não faz nada se o id não existir. */
     void deleteById(String id);
 
+    /** Proprietários vinculados a um imóvel (tabela N:N {@code proprietario_imovel}). */
+    List<Owner> findByImovelId(String imovelId);
+
+    /**
+     * Define o conjunto de proprietários de um imóvel (visão a partir do imóvel):
+     * remove vínculos que saíram e cria os novos. Ids inexistentes → erro.
+     */
+    void definirProprietariosDoImovel(String imovelId, java.util.Collection<String> proprietarioIds);
+
     /** Próximo id sequencial (prop-001, prop-002…). */
     String proximoId();
 }

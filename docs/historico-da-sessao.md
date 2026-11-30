@@ -498,3 +498,12 @@ Formosa, Luziânia, Cristalina, Catalão, João Pinheiro); marca própria
 - Frontend não foi alterado nem testado no navegador nesta sessão (apenas HTTP 200 nas páginas). Mensagens novas (400/409) aparecem pelo tratamento de erro existente.
 - `lead.responsavel` e responsável do histórico de parceiro continuam texto livre (a tela é texto livre); `CreatePropertyRequest.proprietario` segue sem uso.
 - Rede desta máquina (VPN) derrubou o DNS do Docker várias vezes durante o build; o Dockerfile agora usa cache Maven do BuildKit para retomar downloads.
+
+## CRUD completo de imóvel + relacionamentos + envio de fotos/vídeos (30/11/2026, parte 2)
+
+- **Fotos e vídeos no cadastro novo:** antes a galeria só aparecia depois de salvar ("Salve o imóvel para habilitar o envio"). Agora o cadastro novo aceita arquivos na hora: **Selecionar arquivos** (vários), **Selecionar pasta inteira** (`webkitdirectory`) ou arrastar e soltar. Validação no navegador igual ao backend (tipos e 12MB/80MB), arquivos não suportados (ex.: `Thumbs.db`, `.txt`) ignorados com aviso, fila com miniaturas e envio automático ao salvar, com progresso. "Publicar" num cadastro novo com fotos: cria como rascunho → envia → publica.
+- **Proprietários do imóvel (N:N):** o campo texto "Proprietário" (descartado pelo backend) virou seleção de proprietários cadastrados, gravada em `proprietario_imovel` (`CreatePropertyRequest.proprietarioIds`; `null` = mantém vínculos).
+- **Município/região:** município com sugestões da tabela `municipio` (UF automática); região do portal virou lista (`noroeste-mineiro`, `goias-sudeste`, `entorno-df`) sugerida pelo município. Removidas sobras de São Paulo (UF padrão "SP", placeholders `interior-sp-sorocaba` e lat/long de SP).
+- **Detalhe do imóvel no painel** (`/admin/imoveis/:id`, aceita id ou código): anúncio, localização, corretor, proprietários, leads interessados, mídias; ações Ver anúncio/Editar/Excluir. Endpoint `GET /api/v1/admin/properties/{idOuCodigo}/relacionamentos`.
+- **Vínculos navegáveis:** listagem → detalhe; lead e proprietário escolhem imóvel de uma lista; detalhe de lead/proprietário com link para o imóvel; detalhe do corretor lista seus imóveis.
+- **Validação:** build backend+frontend OK; 26/26 testes de backend (novo: vínculos e relacionamentos); teste E2E no navegador (Playwright) com arquivos reais (JPEG + WEBM) — cadastro com fila de mídias, publicação, vínculos no banco, detalhe, pasta inteira na edição, fotos no portal, exclusão em cascata; nenhum erro de console/HTTP. Dados de teste removidos.

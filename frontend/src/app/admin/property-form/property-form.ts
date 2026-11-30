@@ -1,13 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, firstValueFrom, of } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 
 import { AdminApiService } from '../../core/api/admin-api.service';
 import { BrokerApiService } from '../../core/api/broker-api.service';
 import { CepService } from '../../core/api/cep.service';
+import { OwnerApiService } from '../../core/api/owner-api.service';
 import { PropertyMediaApiService } from '../../core/api/property-media-api.service';
-import { NovoImovel } from '../../shared/models/admin.model';
+import { Municipio, NovoImovel } from '../../shared/models/admin.model';
+import { OwnerCard } from '../../shared/models/owner.model';
 import { PropertyCard } from '../../shared/models/property.model';
 import { PropertyMedia } from '../../shared/models/property-media.model';
 
@@ -31,6 +33,7 @@ export class PropertyForm {
   private readonly api = inject(AdminApiService);
   private readonly cepService = inject(CepService);
   private readonly brokerApi = inject(BrokerApiService);
+  private readonly ownerApi = inject(OwnerApiService);
   private readonly mediaApi = inject(PropertyMediaApiService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -48,6 +51,22 @@ export class PropertyForm {
   readonly midias = signal<PropertyMedia[]>([]);
   readonly enviandoMidia = signal(false);
   readonly erroMidia = signal<string | null>(null);
+  readonly progressoMidia = signal<string | null>(null);
+  readonly avisosMidia = signal<string[]>([]);
+  readonly arrastando = signal(false);
+  /** Aviso quando o imóvel foi salvo, mas a publicação automática não pôde ser concluída. */
+  readonly avisoPublicacao = signal<string | null>(null);
+
+  /** Cadastro novo: arquivos escolhidos antes de o imóvel existir, enviados ao salvar. */
+  readonly pendentes = signal<{ arquivo: File; tipo: 'FOTO' | 'VIDEO'; url: string }[]>([]);
+  readonly indicePrimeiraFotoPendente = computed(() => this.pendentes().findIndex((p) => p.tipo === 'FOTO'));
+
+  // Mesmos limites e tipos do MediaStorageService (backend).
+  readonly TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  readonly TIPOS_VIDEO = ['video/mp4', 'video/webm', 'video/quicktime'];
+  readonly ACEITOS = [...this.TIPOS_FOTO, ...this.TIPOS_VIDEO, '.jpg', '.jpeg', '.png', '.webp', '.gif', '.mp4', '.webm', '.mov'].join(',');
+  readonly MAX_FOTO_BYTES = 12 * 1024 * 1024;
+  readonly MAX_VIDEO_BYTES = 80 * 1024 * 1024;
 
   // ---- Vocabulários (viriam do cadastro configurável, seção 8) ----
   readonly TIPOS_URBANOS = [
@@ -79,6 +98,26 @@ export class PropertyForm {
   /** Corretores ativos cadastrados — alimenta o seletor "Corretor responsável". */
   readonly CORRETORES = signal<{ slug: string; nome: string }[]>(this.CORRETORES_PADRAO);
 
+  /** Regiões editoriais do portal (mesmo catálogo de /public/regions). */
+  readonly REGIOES = [
+    { slug: 'noroeste-mineiro', nome: 'Minas Gerais — Noroeste mineiro', municipios: ['Unaí', 'Paracatu', 'João Pinheiro'] },
+    { slug: 'goias-sudeste', nome: 'Goiás — Sudeste goiano', municipios: ['Cristalina', 'Catalão'] },
+    { slug: 'entorno-df', nome: 'Goiás — Entorno do Distrito Federal', municipios: ['Formosa', 'Luziânia'] },
+  ];
+
+  /** Municípios já cadastrados (tabela de referência) — sugestões do campo Município. */
+  readonly MUNICIPIOS = signal<Municipio[]>([]);
+
+  /** Proprietários cadastrados — o imóvel se vincula a um ou mais (N:N). */
+  readonly PROPRIETARIOS = signal<OwnerCard[]>([]);
+  readonly filtroProprietario = signal('');
+  readonly proprietariosFiltrados = computed(() => {
+    const termo = this.normalizar(this.filtroProprietario());
+    const selecionados = new Set(this.form.controls.proprietarioIds.value);
+    return this.PROPRIETARIOS().filter((o) => selecionados.has(o.id) || !termo
+      || this.normalizar(`${o.nome} ${o.documento ?? ''} ${o.municipio}`).includes(termo));
+  });
+
   readonly form = this.fb.nonNullable.group({
     categoria: ['URBANO' as 'URBANO' | 'RURAL', Validators.required],
     tipo: ['Apartamento', Validators.required],
@@ -107,7 +146,7 @@ export class PropertyForm {
     banheiros: [0],
     vagas: [0],
 
-    uf: ['SP', [Validators.required, Validators.minLength(2), Validators.maxLength(2)]],
+    uf: ['MG', [Validators.required, Validators.minLength(2), Validators.maxLength(2)]],
     municipio: ['', Validators.required],
     bairro: [''],
     logradouro: [''],
@@ -122,7 +161,7 @@ export class PropertyForm {
     caracteristicas: [[] as string[]],
 
     corretorSlug: ['luiz-medeiros'],
-    proprietario: [''],
+    proprietarioIds: [[] as string[]],
 
     destaque: [false],
     exclusivo: [false],
@@ -319,6 +358,25 @@ export class PropertyForm {
       },
     });
 
+    this.api.municipios().subscribe({ next: (m) => this.MUNICIPIOS.set(m), error: () => undefined });
+    this.ownerApi.listar().subscribe({ next: (o) => this.PROPRIETARIOS.set(o), error: () => undefined });
+
+    // Município conhecido: completa a UF e sugere a região editorial (sem sobrescrever o que já foi escolhido).
+    this.form.controls.municipio.valueChanges.subscribe((nome) => {
+      if (this.carregando()) {
+        return;
+      }
+      const alvo = this.normalizar(nome);
+      const conhecido = this.MUNICIPIOS().find((m) => this.normalizar(m.nome) === alvo);
+      if (conhecido) {
+        this.form.controls.uf.setValue(conhecido.uf, { emitEvent: false });
+      }
+      const regiao = this.REGIOES.find((r) => r.municipios.some((m) => this.normalizar(m) === alvo));
+      if (regiao && !this.form.controls.regiaoSlug.value) {
+        this.form.controls.regiaoSlug.setValue(regiao.slug, { emitEvent: false });
+      }
+    });
+
     // Ao trocar de categoria o tipo e a unidade de área acompanham o contexto —
     // só quando a troca vem do usuário, não do preenchimento inicial da edição.
     this.form.controls.categoria.valueChanges.subscribe((valor) => {
@@ -362,28 +420,121 @@ export class PropertyForm {
     });
   }
 
-  /** Envia um ou mais arquivos selecionados no seletor de fotos/vídeos, um de cada vez. */
+  /**
+   * Arquivos escolhidos pelo seletor (arquivos avulsos ou uma pasta inteira).
+   * Em edição, envia na hora; num cadastro novo, guarda na fila e envia ao salvar.
+   */
   async aoSelecionarArquivos(evento: Event): Promise<void> {
-    const id = this.imovelId();
     const input = evento.target as HTMLInputElement;
     const arquivos = input.files ? Array.from(input.files) : [];
     input.value = '';
-    if (!id || arquivos.length === 0) {
+    await this.processarArquivos(arquivos);
+  }
+
+  aoArrastar(evento: DragEvent): void {
+    evento.preventDefault();
+    this.arrastando.set(true);
+  }
+
+  async aoSoltar(evento: DragEvent): Promise<void> {
+    evento.preventDefault();
+    this.arrastando.set(false);
+    const arquivos = evento.dataTransfer?.files ? Array.from(evento.dataTransfer.files) : [];
+    await this.processarArquivos(arquivos);
+  }
+
+  /** Tipo de mídia aceito (pelo content-type ou, se o navegador não informar, pela extensão). */
+  private tipoDoArquivo(arquivo: File): 'FOTO' | 'VIDEO' | null {
+    const tipo = arquivo.type.toLowerCase();
+    if (this.TIPOS_FOTO.includes(tipo)) return 'FOTO';
+    if (this.TIPOS_VIDEO.includes(tipo)) return 'VIDEO';
+    const ext = arquivo.name.toLowerCase().split('.').pop() ?? '';
+    if (['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) return 'FOTO';
+    if (['mp4', 'webm', 'mov'].includes(ext)) return 'VIDEO';
+    return null;
+  }
+
+  /** Valida tipo e tamanho; os válidos vão para envio (edição) ou para a fila (cadastro novo). */
+  private async processarArquivos(arquivos: File[]): Promise<void> {
+    if (arquivos.length === 0) {
       return;
     }
-
     this.erroMidia.set(null);
+    const avisos: string[] = [];
+    const validos: { arquivo: File; tipo: 'FOTO' | 'VIDEO' }[] = [];
+    let ignorados = 0;
+
+    // Ordem alfabética: numa pasta, "01.jpg, 02.jpg…" chegam na ordem que o fotógrafo numerou.
+    for (const arquivo of [...arquivos].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }))) {
+      const tipo = this.tipoDoArquivo(arquivo);
+      if (!tipo) {
+        ignorados++;
+        continue;
+      }
+      const limite = tipo === 'FOTO' ? this.MAX_FOTO_BYTES : this.MAX_VIDEO_BYTES;
+      if (arquivo.size > limite) {
+        avisos.push(`"${arquivo.name}" tem ${(arquivo.size / 1024 / 1024).toFixed(1)}MB — o limite para ${tipo === 'FOTO' ? 'fotos é 12MB' : 'vídeos é 80MB'}.`);
+        continue;
+      }
+      validos.push({ arquivo, tipo });
+    }
+    if (ignorados > 0) {
+      avisos.push(`${ignorados} arquivo(s) ignorado(s) por não serem foto (JPEG/PNG/WEBP/GIF) ou vídeo (MP4/WEBM/MOV).`);
+    }
+    this.avisosMidia.set(avisos);
+
+    const id = this.imovelId();
+    if (id) {
+      await this.enviarArquivos(id, validos.map((v) => v.arquivo));
+    } else {
+      const jaNaFila = new Set(this.pendentes().map((p) => `${p.arquivo.name}|${p.arquivo.size}`));
+      const novos = validos
+        .filter((v) => !jaNaFila.has(`${v.arquivo.name}|${v.arquivo.size}`))
+        .map((v) => ({ ...v, url: URL.createObjectURL(v.arquivo) }));
+      this.pendentes.update((lista) => [...lista, ...novos]);
+    }
+  }
+
+  /** Envia os arquivos um por vez, mostrando o progresso. Devolve quantos falharam. */
+  private async enviarArquivos(id: string, arquivos: File[]): Promise<number> {
+    if (arquivos.length === 0) {
+      return 0;
+    }
     this.enviandoMidia.set(true);
-    for (const arquivo of arquivos) {
+    let falhas = 0;
+    const erros: string[] = [];
+    for (let i = 0; i < arquivos.length; i++) {
+      const arquivo = arquivos[i];
+      this.progressoMidia.set(`Enviando ${i + 1} de ${arquivos.length}: ${arquivo.name}…`);
       try {
         const atualizado = await firstValueFrom(this.mediaApi.enviar(id, arquivo));
         this.midias.set(atualizado);
       } catch (resposta: any) {
-        const mensagem = resposta?.error?.erro ?? `Não foi possível enviar "${arquivo.name}".`;
-        this.erroMidia.set(mensagem);
+        falhas++;
+        erros.push(resposta?.error?.erro ?? `Não foi possível enviar "${arquivo.name}".`);
       }
     }
+    this.progressoMidia.set(falhas === 0
+      ? `${arquivos.length} arquivo(s) enviado(s) com sucesso.`
+      : `${arquivos.length - falhas} de ${arquivos.length} arquivo(s) enviado(s).`);
+    if (erros.length) {
+      this.erroMidia.set(erros.join(' · '));
+    }
     this.enviandoMidia.set(false);
+    return falhas;
+  }
+
+  removerPendente(indice: number): void {
+    const item = this.pendentes()[indice];
+    if (item) {
+      URL.revokeObjectURL(item.url);
+    }
+    this.pendentes.update((lista) => lista.filter((_, i) => i !== indice));
+  }
+
+  private limparPendentes(): void {
+    this.pendentes().forEach((p) => URL.revokeObjectURL(p.url));
+    this.pendentes.set([]);
   }
 
   removerMidia(ordem: number): void {
@@ -426,6 +577,10 @@ export class PropertyForm {
   /** Repõe o formulário a partir dos dados brutos do imóvel — inverso de montarPayload(). */
   private preencherFormulario(v: NovoImovel): void {
     this.categoria.set(v.categoria);
+    // Corretor inativo continua aparecendo no seletor do imóvel que já é dele.
+    if (v.corretorSlug && !this.CORRETORES().some((c) => c.slug === v.corretorSlug)) {
+      this.CORRETORES.update((lista) => [...lista, { slug: v.corretorSlug!, nome: v.corretorNome ?? v.corretorSlug! }]);
+    }
     this.culturas.clear();
     this.benfeitorias.clear();
 
@@ -470,7 +625,7 @@ export class PropertyForm {
       caracteristicas: v.caracteristicas ?? [],
 
       corretorSlug: v.corretorSlug ?? 'luiz-medeiros',
-      proprietario: v.proprietario ?? '',
+      proprietarioIds: v.proprietarioIds ?? [],
 
       destaque: v.destaque,
       exclusivo: v.exclusivo,
@@ -591,6 +746,21 @@ export class PropertyForm {
     this.benfeitorias.removeAt(indice);
   }
 
+  alternarProprietario(id: string): void {
+    const atual = this.form.controls.proprietarioIds.value ?? [];
+    this.form.controls.proprietarioIds.setValue(
+      atual.includes(id) ? atual.filter((v) => v !== id) : [...atual, id],
+    );
+  }
+
+  proprietarioMarcado(id: string): boolean {
+    return (this.form.controls.proprietarioIds.value ?? []).includes(id);
+  }
+
+  private normalizar(texto: string | null | undefined): string {
+    return (texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  }
+
   /** Alterna um valor em um controle de múltipla escolha. */
   alternar(campo: 'caracteristicas' | 'terreno' | 'atividades' | 'recursosHidricos' | 'pecuariaEstruturas', valor: string): void {
     const controle = this.form.get(campo)!;
@@ -615,7 +785,7 @@ export class PropertyForm {
     return !!c && c.invalid && (c.touched || c.dirty);
   }
 
-  salvar(situacao: 'RASCUNHO' | 'PUBLICADO'): void {
+  async salvar(situacao: 'RASCUNHO' | 'PUBLICADO'): Promise<void> {
     this.erro.set(null);
 
     if (this.form.invalid) {
@@ -626,32 +796,58 @@ export class PropertyForm {
     }
 
     this.salvando.set(true);
-    const payload = this.montarPayload(situacao);
+    this.avisoPublicacao.set(null);
     const id = this.imovelId();
-    const requisicao = id ? this.api.atualizar(id, payload) : this.api.cadastrar(payload);
+    const pendentes = this.pendentes();
+    // Publicar exige foto já gravada: num cadastro novo com fotos na fila, cria como
+    // rascunho, envia os arquivos e só então publica.
+    const publicarDepois = !id && situacao === 'PUBLICADO' && pendentes.some((p) => p.tipo === 'FOTO');
+    const payload = this.montarPayload(publicarDepois ? 'RASCUNHO' : situacao);
 
-    requisicao
-      .pipe(
-        catchError((resposta) => {
-          const mensagem = resposta?.error?.erro
-            ?? (resposta?.error?.campos
-              ? Object.values(resposta.error.campos).join(' · ')
-              : 'Não foi possível salvar o imóvel.');
-          this.erro.set(mensagem);
-          return of(null);
-        }),
-      )
-      .subscribe((criado) => {
-        this.salvando.set(false);
-        if (criado) {
-          this.criado.set(criado);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-      });
+    let salvo: PropertyCard | null = null;
+    try {
+      salvo = await firstValueFrom(id ? this.api.atualizar(id, payload) : this.api.cadastrar(payload));
+    } catch (resposta: any) {
+      this.erro.set(this.mensagemDeErro(resposta, 'Não foi possível salvar o imóvel.'));
+      this.salvando.set(false);
+      return;
+    }
+
+    if (!id && pendentes.length > 0) {
+      const falhas = await this.enviarArquivos(salvo.id, pendentes.map((p) => p.arquivo));
+      this.limparPendentes();
+      if (falhas > 0) {
+        this.avisoPublicacao.set(`${falhas} arquivo(s) não foram enviados — tente novamente em "Gerenciar fotos e vídeos".`);
+      }
+    }
+
+    if (publicarDepois) {
+      try {
+        salvo = await firstValueFrom(this.api.atualizar(salvo.id, this.montarPayload('PUBLICADO')));
+      } catch (resposta: any) {
+        this.avisoPublicacao.set('O imóvel foi salvo como rascunho, mas não pôde ser publicado: '
+          + this.mensagemDeErro(resposta, 'erro desconhecido.'));
+      }
+    }
+
+    this.salvando.set(false);
+    this.criado.set(salvo);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  private mensagemDeErro(resposta: any, padrao: string): string {
+    return resposta?.error?.erro
+      ?? (resposta?.error?.campos ? Object.values(resposta.error.campos).join(' · ') : padrao);
   }
 
   novoCadastro(): void {
     this.criado.set(null);
+    this.avisoPublicacao.set(null);
+    this.avisosMidia.set([]);
+    this.progressoMidia.set(null);
+    this.erroMidia.set(null);
+    this.midias.set([]);
+    this.limparPendentes();
     this.form.reset({
       categoria: 'URBANO',
       tipo: 'Apartamento',
@@ -662,6 +858,7 @@ export class PropertyForm {
       uf: 'MG',
       exposicao: 'BAIRRO_MUNICIPIO',
       corretorSlug: 'luiz-medeiros',
+      proprietarioIds: [],
       aceitaFinanciamento: true,
       acessoTipo: 'Estrada de terra',
       acessoAnoTodo: true,
@@ -738,7 +935,7 @@ export class PropertyForm {
 
       corretorSlug: v.corretorSlug || null,
       corretorNome: this.CORRETORES().find((c) => c.slug === v.corretorSlug)?.nome ?? null,
-      proprietario: v.proprietario || null,
+      proprietarioIds: v.proprietarioIds ?? [],
 
       destaque: v.destaque,
       exclusivo: v.exclusivo,

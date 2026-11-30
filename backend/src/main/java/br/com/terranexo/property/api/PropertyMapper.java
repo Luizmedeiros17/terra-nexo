@@ -80,6 +80,10 @@ public class PropertyMapper {
      * pré-preencher o formulário de edição e como base do corpo do PUT.
      */
     public CreatePropertyRequest toEditRequest(Property p) {
+        return toEditRequest(p, null);
+    }
+
+    public CreatePropertyRequest toEditRequest(Property p, List<String> proprietarioIds) {
         return new CreatePropertyRequest(
                 p.categoria().name(),
                 p.tipo(),
@@ -100,7 +104,7 @@ public class PropertyMapper {
                         p.endereco().complemento(), p.endereco().cep(), p.endereco().regiaoSlug(),
                         p.endereco().latitude(), p.endereco().longitude(), p.endereco().exposicao().name()),
                 List.copyOf(p.caracteristicas()),
-                p.corretorSlug(), p.corretorNome(), null,
+                p.corretorSlug(), p.corretorNome(), proprietarioIds,
                 p.destaque(), p.exclusivo(), p.lancamento(), p.oportunidade(),
                 p.aceitaPermuta(), p.aceitaFinanciamento(),
                 p.urbano() == null ? null : new CreatePropertyRequest.Urbano(

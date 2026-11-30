@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 
 import { API_BASE_URL } from './api.tokens';
 import { filtrosParaParams } from './query-params';
-import { Dashboard, FiltroAdmin, NovoImovel } from '../../shared/models/admin.model';
+import { Dashboard, FiltroAdmin, ImovelRelacionamentos, Municipio, NovoImovel } from '../../shared/models/admin.model';
 import { PropertyCard } from '../../shared/models/property.model';
 
 /**
@@ -41,6 +41,15 @@ export class AdminApiService {
 
   excluir(id: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/properties/${id}`);
+  }
+
+  /** Imóvel + corretor, município, proprietários e leads vinculados. Aceita id ou código (URB-000101). */
+  relacionamentos(idOuCodigo: string): Observable<ImovelRelacionamentos> {
+    return this.http.get<ImovelRelacionamentos>(`${this.base}/properties/${idOuCodigo}/relacionamentos`);
+  }
+
+  municipios(): Observable<Municipio[]> {
+    return this.http.get<Municipio[]>(`${this.base}/municipios`);
   }
 
   situacoes(): Observable<{ valor: string; rotulo: string }[]> {

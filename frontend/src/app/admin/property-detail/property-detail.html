@@ -1,0 +1,132 @@
+@if (detalhe(); as d) {
+  <a class="voltar" routerLink="/admin/imoveis">← Voltar para a listagem</a>
+
+  <header class="pagina__topo">
+    <div>
+      <h1>{{ d.rel.imovel.titulo }}</h1>
+      <p>
+        <strong>{{ d.rel.imovel.codigo }}</strong>
+        <span class="pilula" [class.pilula--publicado]="d.rel.imovel.visivelNoPortal">{{ d.rel.imovel.situacaoRotulo }}</span>
+        {{ d.rel.imovel.categoria === 'RURAL' ? 'Rural' : 'Urbano' }} · {{ d.rel.imovel.tipo }}
+      </p>
+    </div>
+    <div class="cabecalho__acoes">
+      @if (d.rel.imovel.visivelNoPortal) {
+        <a class="btn btn--ghost btn--sm" [routerLink]="d.rel.imovel.url">Ver anúncio</a>
+      }
+      <a class="btn btn--ghost btn--sm" [routerLink]="['/admin/imoveis', d.rel.imovel.id, 'editar']">Editar</a>
+      <button class="btn btn--ghost btn--sm btn--perigo" type="button" (click)="excluir()" [disabled]="excluindo()">
+        {{ excluindo() ? 'Excluindo…' : 'Excluir' }}
+      </button>
+    </div>
+  </header>
+
+  <div class="grade">
+    <section class="painel">
+      <h2>Anúncio</h2>
+      <dl class="ficha">
+        <div><dt>Finalidade</dt><dd>{{ FINALIDADES[d.dados.finalidade] ?? d.dados.finalidade }}</dd></div>
+        <div>
+          <dt>Preço</dt>
+          <dd>
+            @if (d.dados.valores.preco != null) {
+              {{ d.dados.valores.preco | currency: 'BRL' : 'symbol' : '1.0-2' : 'pt-BR' }}
+              @if (!d.dados.valores.exibirPreco) { <small>(oculto no portal: “{{ d.dados.valores.textoAlternativo }}”)</small> }
+            } @else { — }
+          </dd>
+        </div>
+        <div><dt>Área</dt><dd>{{ d.dados.areas.valor | number: '1.0-2' : 'pt-BR' }} {{ d.dados.areas.unidade }}</dd></div>
+        @if (d.dados.categoria === 'URBANO') {
+          <div>
+            <dt>Ambientes</dt>
+            <dd>{{ d.dados.ambientes?.dormitorios ?? 0 }} dorm. · {{ d.dados.ambientes?.suites ?? 0 }} suítes ·
+              {{ d.dados.ambientes?.banheiros ?? 0 }} banh. · {{ d.dados.ambientes?.vagas ?? 0 }} vagas</dd>
+          </div>
+        }
+        <div><dt>Características</dt><dd>{{ d.dados.caracteristicas.length ? d.dados.caracteristicas.join(', ') : '—' }}</dd></div>
+        <div>
+          <dt>Mídias</dt>
+          <dd>
+            {{ d.rel.fotos }} foto(s) · {{ d.rel.videos }} vídeo(s)
+            — <a [routerLink]="['/admin/imoveis', d.rel.imovel.id, 'editar']" fragment="galeria">gerenciar galeria</a>
+          </dd>
+        </div>
+      </dl>
+      @if (d.dados.chamada) {
+        <h3>Chamada</h3>
+        <p class="observacoes">{{ d.dados.chamada }}</p>
+      }
+    </section>
+
+    <section class="painel">
+      <h2>Localização</h2>
+      <dl class="ficha">
+        <div>
+          <dt>Município</dt>
+          <dd>
+            @if (d.rel.municipio; as m) { {{ m.nome }}/{{ m.uf }} } @else { {{ d.dados.endereco.municipio }}/{{ d.dados.endereco.uf }} }
+          </dd>
+        </div>
+        @if (d.dados.endereco.bairro) { <div><dt>Bairro</dt><dd>{{ d.dados.endereco.bairro }}</dd></div> }
+        @if (d.dados.endereco.logradouro) {
+          <div><dt>Endereço</dt><dd>{{ d.dados.endereco.logradouro }}@if (d.dados.endereco.numero) {, {{ d.dados.endereco.numero }}}</dd></div>
+        }
+        <div><dt>Região do portal</dt><dd>{{ d.dados.endereco.regiaoSlug ? (REGIOES[d.dados.endereco.regiaoSlug] ?? d.dados.endereco.regiaoSlug) : '—' }}</dd></div>
+        <div><dt>Exposição pública</dt><dd>{{ EXPOSICOES[d.dados.endereco.exposicao] ?? d.dados.endereco.exposicao }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="painel">
+      <h2>Corretor responsável</h2>
+      @if (d.rel.corretor; as c) {
+        <dl class="ficha">
+          <div><dt>Nome</dt><dd><a [routerLink]="['/admin/corretores', c.id]">{{ c.nome }}</a>@if (!c.ativo) { <small> (inativo)</small> }</dd></div>
+          @if (c.creci) { <div><dt>CRECI</dt><dd>{{ c.creci }}</dd></div> }
+          @if (c.telefone) { <div><dt>Telefone</dt><dd>{{ c.telefone }}</dd></div> }
+          @if (c.email) { <div><dt>E-mail</dt><dd>{{ c.email }}</dd></div> }
+        </dl>
+      } @else {
+        <p class="estado estado--compacto">Nenhum corretor atribuído — obrigatório para publicar.</p>
+      }
+    </section>
+
+    <section class="painel">
+      <h2>Proprietários</h2>
+      @if (d.rel.proprietarios.length === 0) {
+        <p class="estado estado--compacto">
+          Nenhum proprietário vinculado.
+          <a [routerLink]="['/admin/imoveis', d.rel.imovel.id, 'editar']">Vincular no cadastro</a>
+        </p>
+      } @else {
+        <ul class="vinculos">
+          @for (o of d.rel.proprietarios; track o.id) {
+            <li>
+              <a [routerLink]="['/admin/proprietarios', o.id]">{{ o.nome }}</a>
+              <small>{{ o.tipoPessoa === 'JURIDICA' ? 'PJ' : 'PF' }}@if (o.telefone) { · {{ o.telefone }} }</small>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="painel painel--largo">
+      <h2>Leads interessados ({{ d.rel.leads.length }})</h2>
+      @if (d.rel.leads.length === 0) {
+        <p class="estado estado--compacto">Nenhum lead registrado para este imóvel.</p>
+      } @else {
+        <ul class="vinculos">
+          @for (l of d.rel.leads; track l.id) {
+            <li>
+              <a [routerLink]="['/admin/leads', l.id]">{{ l.protocolo }} — {{ l.nome }}</a>
+              <small>{{ l.etapaRotulo }} · {{ l.origemRotulo }} · {{ l.criadoEm | date: 'dd/MM/yyyy' }}</small>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
+} @else if (naoEncontrado()) {
+  <p class="estado">Imóvel não encontrado. <a routerLink="/admin/imoveis">Voltar para a listagem</a></p>
+} @else {
+  <p class="estado">Carregando imóvel…</p>
+}

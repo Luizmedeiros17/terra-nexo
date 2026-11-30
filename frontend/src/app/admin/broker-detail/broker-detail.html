@@ -51,6 +51,17 @@
         </ul>
       }
 
+      <h2>Imóveis sob responsabilidade</h2>
+      @if (imoveis().length === 0) {
+        <p class="estado estado--compacto">Nenhum imóvel atribuído a este corretor.</p>
+      } @else {
+        <ul class="lista-tags">
+          @for (im of imoveis(); track im.id) {
+            <li><a [routerLink]="['/admin/imoveis', im.id]" [title]="im.titulo">{{ im.codigo }}</a></li>
+          }
+        </ul>
+      }
+
       <h2>Regiões de atuação</h2>
       @if (c.regioes.length === 0) {
         <p class="estado estado--compacto">Nenhuma região cadastrada.</p>

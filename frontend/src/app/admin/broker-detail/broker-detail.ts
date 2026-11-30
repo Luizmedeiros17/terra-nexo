@@ -4,7 +4,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
 
+import { AdminApiService } from '../../core/api/admin-api.service';
 import { BrokerApiService } from '../../core/api/broker-api.service';
+import { PropertyCard } from '../../shared/models/property.model';
 import { BrokerDetail } from '../../shared/models/broker.model';
 
 /** Detalhe de um corretor: dados cadastrais e carteira de imóveis. */
@@ -17,6 +19,7 @@ import { BrokerDetail } from '../../shared/models/broker.model';
 })
 export class BrokerDetailPage {
   private readonly api = inject(BrokerApiService);
+  private readonly adminApi = inject(AdminApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -27,6 +30,17 @@ export class BrokerDetailPage {
       switchMap((pm) => this.api.detalhe(pm.get('id')!).pipe(catchError(() => of(null as BrokerDetail | null)))),
     ),
     { initialValue: null as BrokerDetail | null },
+  );
+
+  /** Imóveis (qualquer situação) cujo corretor responsável é este — FK imovel.corretor_id. */
+  readonly imoveis = toSignal(
+    this.route.paramMap.pipe(
+      switchMap((pm) => this.api.detalhe(pm.get('id')!).pipe(
+        switchMap((c) => this.adminApi.imoveis({ corretor: c.slug, limite: 500 })),
+        catchError(() => of([] as PropertyCard[])),
+      )),
+    ),
+    { initialValue: [] as PropertyCard[] },
   );
 
   excluir(): void {

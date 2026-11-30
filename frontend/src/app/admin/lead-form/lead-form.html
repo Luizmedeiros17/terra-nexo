@@ -55,8 +55,14 @@
 
       <div class="grade-3">
         <div class="field">
-          <label for="f-imovel">Código do imóvel de interesse</label>
-          <input type="text" id="f-imovel" formControlName="imovelCodigo" placeholder="Ex.: URB-000123" />
+          <label for="f-imovel">Imóvel de interesse</label>
+          <input type="text" id="f-imovel" formControlName="imovelCodigo" placeholder="Digite o código ou escolha da lista"
+                 list="imoveis-cadastrados" autocomplete="off" />
+          <datalist id="imoveis-cadastrados">
+            @for (im of imoveis(); track im.id) {
+              <option [value]="im.codigo">{{ im.titulo }} — {{ im.municipio }}/{{ im.uf }}</option>
+            }
+          </datalist>
         </div>
         <div class="field">
           <label for="f-horario">Melhor horário para contato</label>

@@ -114,6 +114,45 @@ class CrudApiTest {
     }
 
     @Test
+    void imovelVinculaProprietariosERetornaTodosOsRelacionamentos() throws Exception {
+        String corpo = imovelRural("Fazenda com Donos", "luiz-medeiros")
+                .replace("\"aceitaFinanciamento\":true", "\"aceitaFinanciamento\":true,\"proprietarioIds\":[\"prop-001\",\"prop-002\"]");
+        JsonNode criado = postar("/api/v1/admin/properties", corpo, status().isCreated());
+        String id = criado.get("id").asText();
+        String codigo = criado.get("codigo").asText();
+        assertThat(linhas("SELECT count(*) FROM proprietario_imovel WHERE imovel_id = ?", id)).isEqualTo(2);
+
+        postar("/api/v1/admin/leads", """
+                {"nome":"Interessado","email":"i@t.com","telefone":"38999990000","imovelCodigo":"%s"}"""
+                .formatted(codigo), status().isCreated());
+
+        // Detalhe e relacionamentos aceitam o código público no lugar do id.
+        JsonNode edicao = chamar(get("/api/v1/admin/properties/" + codigo), status().isOk());
+        assertThat(edicao.get("proprietarioIds").toString()).contains("prop-001", "prop-002");
+
+        JsonNode rel = chamar(get("/api/v1/admin/properties/" + codigo + "/relacionamentos"), status().isOk());
+        assertThat(rel.at("/imovel/id").asText()).isEqualTo(id);
+        assertThat(rel.at("/corretor/slug").asText()).isEqualTo("luiz-medeiros");
+        assertThat(rel.at("/municipio/nome").asText()).isEqualTo("Unaí");
+        assertThat(rel.get("proprietarios")).hasSize(2);
+        assertThat(rel.get("leads")).hasSize(1);
+
+        // Edição troca o conjunto de proprietários; o proprietário passa a listar o imóvel.
+        alterar("/api/v1/admin/properties/" + id, corpo.replace("[\"prop-001\",\"prop-002\"]", "[\"prop-003\"]"),
+                status().isOk());
+        assertThat(jdbc.sql("SELECT proprietario_id FROM proprietario_imovel WHERE imovel_id = ?")
+                .param(1, id).query(String.class).list()).containsExactly("prop-003");
+        assertThat(chamar(get("/api/v1/admin/owners/prop-003"), status().isOk()).toString()).contains(codigo);
+
+        // Corpo sem proprietarioIds mantém os vínculos.
+        alterar("/api/v1/admin/properties/" + id, imovelRural("Fazenda com Donos", "luiz-medeiros"), status().isOk());
+        assertThat(linhas("SELECT count(*) FROM proprietario_imovel WHERE imovel_id = ?", id)).isEqualTo(1);
+
+        postar("/api/v1/admin/properties", corpo.replace("prop-001", "prop-999"), status().isBadRequest());
+        chamar(get("/api/v1/admin/properties/URB-999999/relacionamentos"), status().isNotFound());
+    }
+
+    @Test
     void imovelComCorretorInexistenteEhRecusado() throws Exception {
         postar("/api/v1/admin/properties", imovelRural("Fazenda X", "nao-existe"), status().isBadRequest());
     }

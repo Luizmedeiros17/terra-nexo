@@ -3,12 +3,13 @@ package br.com.terranexo.property.api;
 import br.com.terranexo.property.api.dto.CreatePropertyRequest;
 import br.com.terranexo.property.api.dto.DashboardResponse;
 import br.com.terranexo.property.api.dto.PropertyCardResponse;
+import br.com.terranexo.property.api.dto.PropertyRelacionamentosResponse;
 import br.com.terranexo.property.application.PropertyAdminService;
+import br.com.terranexo.property.application.PropertyRelacionamentosService;
 import br.com.terranexo.property.domain.Property;
 import br.com.terranexo.property.domain.PropertyRepository;
 import br.com.terranexo.property.domain.PropertyStatus;
 import br.com.terranexo.shared.text.Textos;
-import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -43,12 +44,14 @@ public class AdminPropertyController {
     private final PropertyAdminService service;
     private final PropertyRepository repository;
     private final PropertyMapper mapper;
+    private final PropertyRelacionamentosService relacionamentos;
 
     public AdminPropertyController(PropertyAdminService service, PropertyRepository repository,
-                                   PropertyMapper mapper) {
+                                   PropertyMapper mapper, PropertyRelacionamentosService relacionamentos) {
         this.service = service;
         this.repository = repository;
         this.mapper = mapper;
+        this.relacionamentos = relacionamentos;
     }
 
     @GetMapping("/dashboard")
@@ -97,9 +100,29 @@ public class AdminPropertyController {
     @GetMapping("/properties/{id}")
     @Operation(summary = "Dados brutos de um imóvel, no formato do formulário de cadastro/edição")
     public CreatePropertyRequest detalhe(@PathVariable String id) {
-        Property imovel = repository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Imóvel não encontrado: " + id));
-        return mapper.toEditRequest(imovel);
+        Property imovel = relacionamentos.buscar(id);
+        return mapper.toEditRequest(imovel, relacionamentos.proprietarioIds(imovel));
+    }
+
+    @GetMapping("/properties/{id}/relacionamentos")
+    @Operation(summary = "Imóvel com corretor, município, proprietários e leads vinculados (aceita id ou código)")
+    public PropertyRelacionamentosResponse relacionamentos(@PathVariable String id) {
+        PropertyRelacionamentosService.Relacionamentos r = relacionamentos.relacionamentos(id);
+        Property p = r.imovel();
+        int fotos = (int) p.midias().stream().filter(m -> m.tipo() == Property.MediaType.FOTO).count();
+        return new PropertyRelacionamentosResponse(
+                new PropertyRelacionamentosResponse.Imovel(p.id(), p.codigo(), p.titulo(), p.categoria().name(),
+                        p.tipo(), p.situacao().name(), p.situacao().rotulo(), p.visivelNaBusca(),
+                        mapper.toCard(p).url()),
+                r.corretor().map(c -> new PropertyRelacionamentosResponse.Corretor(c.id(), c.slug(), c.nome(),
+                        c.creci(), c.telefone(), c.email(), c.ativo())).orElse(null),
+                r.municipio().map(m -> new PropertyRelacionamentosResponse.Municipio(m.id(), m.nome(), m.uf()))
+                        .orElse(null),
+                r.proprietarios().stream().map(o -> new PropertyRelacionamentosResponse.Proprietario(o.id(),
+                        o.nome(), o.tipoPessoa().name(), o.documento(), o.telefone(), o.email())).toList(),
+                r.leads().stream().map(l -> new PropertyRelacionamentosResponse.LeadResumo(l.id(), l.protocolo(),
+                        l.nome(), l.etapa().name(), l.etapa().rotulo(), l.origem().rotulo(), l.criadoEm())).toList(),
+                fotos, p.midias().size() - fotos);
     }
 
     @PutMapping("/properties/{id}")

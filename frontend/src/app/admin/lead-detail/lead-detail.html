@@ -26,7 +26,12 @@
         <div><dt>E-mail</dt><dd>{{ l.email }}</dd></div>
         <div><dt>Telefone</dt><dd>{{ l.telefone }}</dd></div>
         <div><dt>Melhor horário</dt><dd>{{ l.melhorHorario ?? '—' }}</dd></div>
-        <div><dt>Imóvel de interesse</dt><dd>{{ l.imovelCodigo ?? '—' }}</dd></div>
+        <div>
+          <dt>Imóvel de interesse</dt>
+          <dd>
+            @if (l.imovelCodigo) { <a [routerLink]="['/admin/imoveis', l.imovelCodigo]">{{ l.imovelCodigo }}</a> } @else { — }
+          </dd>
+        </div>
         <div><dt>Responsável</dt><dd>{{ l.responsavel ?? 'não atribuído' }}</dd></div>
         <div><dt>Consentimento (LGPD)</dt><dd>{{ l.consentimento ? 'Aceito' : 'Não registrado' }}</dd></div>
       </dl>

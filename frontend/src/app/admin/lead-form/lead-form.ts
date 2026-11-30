@@ -1,7 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
+
+import { AdminApiService } from '../../core/api/admin-api.service';
+import { PropertyCard } from '../../shared/models/property.model';
 
 import { LeadApiService } from '../../core/api/lead-api.service';
 import { CreateLeadPayload, LeadDetail } from '../../shared/models/lead.model';
@@ -17,6 +21,11 @@ import { CreateLeadPayload, LeadDetail } from '../../shared/models/lead.model';
 export class LeadForm {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(LeadApiService);
+  private readonly adminApi = inject(AdminApiService);
+
+  /** Imóveis cadastrados — sugestões para o vínculo (o backend recusa códigos inexistentes). */
+  readonly imoveis = toSignal(this.adminApi.imoveis({ limite: 500 }).pipe(catchError(() => of([] as PropertyCard[]))),
+    { initialValue: [] as PropertyCard[] });
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 

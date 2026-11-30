@@ -2,6 +2,7 @@ package br.com.terranexo.property.application;
 
 import br.com.terranexo.lead.application.LeadService;
 import br.com.terranexo.lead.domain.Lead;
+import br.com.terranexo.owner.domain.OwnerRepository;
 import br.com.terranexo.property.api.dto.CreatePropertyRequest;
 import br.com.terranexo.property.api.dto.DashboardResponse;
 import br.com.terranexo.property.domain.Category;
@@ -15,6 +16,7 @@ import br.com.terranexo.shared.text.Textos;
 import br.com.terranexo.shared.util.Colecoes;
 import br.com.terranexo.shared.api.RecursoNaoEncontradoException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -40,12 +42,14 @@ public class PropertyAdminService {
     private final PropertyRepository repository;
     private final LeadService leadService;
     private final MediaStorageService midiaStorage;
+    private final OwnerRepository proprietarios;
 
     public PropertyAdminService(PropertyRepository repository, LeadService leadService,
-                                 MediaStorageService midiaStorage) {
+                                 MediaStorageService midiaStorage, OwnerRepository proprietarios) {
         this.repository = repository;
         this.leadService = leadService;
         this.midiaStorage = midiaStorage;
+        this.proprietarios = proprietarios;
     }
 
     // ------------------------------------------------------------------
@@ -166,6 +170,7 @@ public class PropertyAdminService {
      * Cria o imóvel. Rascunhos aceitam cadastro incompleto; publicar exige os
      * requisitos das regras 24.1 e 24.2.
      */
+    @Transactional
     public Property cadastrar(CreatePropertyRequest req) {
         Category categoria = enumDe(Category.class, req.categoria(), "categoria");
         PropertyStatus situacao = situacaoDe(req);
@@ -181,7 +186,9 @@ public class PropertyAdminService {
         popular(builder, req, categoria, situacao);
         // Fotos e vídeos são enviados depois, pelo gerenciador de mídia (o imóvel precisa existir antes).
 
-        return repository.save(builder.build());
+        Property salvo = repository.save(builder.build());
+        vincularProprietarios(salvo, req);
+        return salvo;
     }
 
     /**
@@ -189,6 +196,7 @@ public class PropertyAdminService {
      * o restante é substituído pelo conteúdo do formulário — a mesma validação
      * de publicação do cadastro (regras 24.1 e 24.2) vale aqui.
      */
+    @Transactional
     public Property atualizar(String id, CreatePropertyRequest req) {
         Property existente = repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Imóvel não encontrado: " + id));
@@ -207,7 +215,16 @@ public class PropertyAdminService {
         // A galeria de fotos/vídeos não faz parte do formulário — preserva o que já foi enviado.
         builder.midias(existente.midias());
 
-        return repository.save(builder.build());
+        Property salvo = repository.save(builder.build());
+        vincularProprietarios(salvo, req);
+        return salvo;
+    }
+
+    /** Proprietários escolhidos no formulário (N:N). {@code null} no corpo = mantém os vínculos atuais. */
+    private void vincularProprietarios(Property imovel, CreatePropertyRequest req) {
+        if (req.proprietarioIds() != null) {
+            proprietarios.definirProprietariosDoImovel(imovel.id(), req.proprietarioIds());
+        }
     }
 
     /** Exclui um imóvel e os arquivos de mídia associados. Lança se o id não existir. */

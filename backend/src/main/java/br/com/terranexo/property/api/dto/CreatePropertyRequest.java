@@ -39,7 +39,8 @@ public record CreatePropertyRequest(
 
         String corretorSlug,
         String corretorNome,
-        String proprietario,
+        /** Ids dos proprietários (tabela N:N proprietario_imovel). {@code null} = não alterar. */
+        List<String> proprietarioIds,
 
         boolean destaque,
         boolean exclusivo,

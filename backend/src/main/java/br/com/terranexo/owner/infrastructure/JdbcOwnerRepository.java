@@ -114,6 +114,47 @@ public class JdbcOwnerRepository implements OwnerRepository {
     }
 
     @Override
+    public List<Owner> findByImovelId(String imovelId) {
+        List<String> ids = jdbc.sql("SELECT proprietario_id FROM proprietario_imovel WHERE imovel_id = :i ORDER BY proprietario_id")
+                .param("i", imovelId).query(String.class).list();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return carregar(SELECT + " WHERE p.id IN (:ids) ORDER BY p.nome", Map.of("ids", ids), ids);
+    }
+
+    @Override
+    @Transactional
+    public void definirProprietariosDoImovel(String imovelId, Collection<String> proprietarioIds) {
+        Set<String> novos = new LinkedHashSet<>();
+        if (proprietarioIds != null) {
+            proprietarioIds.stream().filter(id -> id != null && !id.isBlank()).map(String::trim).forEach(novos::add);
+        }
+        for (String id : novos) {
+            boolean existe = jdbc.sql("SELECT count(*) FROM proprietario WHERE id = :id").param("id", id)
+                    .query(Long.class).single() > 0;
+            if (!existe) {
+                throw new IllegalArgumentException("Proprietário não encontrado: " + id);
+            }
+        }
+        if (novos.isEmpty()) {
+            jdbc.sql("DELETE FROM proprietario_imovel WHERE imovel_id = :i").param("i", imovelId).update();
+            return;
+        }
+        jdbc.sql("DELETE FROM proprietario_imovel WHERE imovel_id = :i AND proprietario_id NOT IN (:ids)")
+                .param("i", imovelId).param("ids", novos).update();
+        for (String id : novos) {
+            // Novo vínculo entra no fim da lista de imóveis do proprietário (posicao = maior + 1).
+            jdbc.sql("""
+                            INSERT INTO proprietario_imovel (proprietario_id, imovel_id, posicao)
+                            SELECT :p, :i, COALESCE(MAX(posicao) + 1, 0) FROM proprietario_imovel WHERE proprietario_id = :p
+                            ON CONFLICT (proprietario_id, imovel_id) DO NOTHING
+                            """)
+                    .param("p", id).param("i", imovelId).update();
+        }
+    }
+
+    @Override
     public String proximoId() {
         return "prop-%03d".formatted(Jdbc.proximoValor(jdbc, "seq_proprietario_id"));
     }

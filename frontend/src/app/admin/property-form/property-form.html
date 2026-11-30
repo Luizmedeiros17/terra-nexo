@@ -11,13 +11,20 @@
         <strong>{{ novo.codigo }}</strong> — {{ novo.titulo }}<br />
         Situação: {{ novo.situacao === 'PUBLICADO' ? 'publicado no portal' : 'salvo como rascunho' }}.
       </p>
+      @if (avisoPublicacao()) {
+        <p class="erro" role="alert">{{ avisoPublicacao() }}</p>
+      }
       <div class="sucesso__acoes">
         @if (!modoEdicao()) {
-          <a class="btn btn--primary" [routerLink]="['/admin/imoveis', novo.id, 'editar']">Adicionar fotos e vídeos</a>
+          <a class="btn btn--primary" [routerLink]="['/admin/imoveis', novo.id, 'editar']">Gerenciar fotos e vídeos</a>
+          <a class="btn btn--ghost" [routerLink]="['/admin/imoveis', novo.id]">Ver cadastro</a>
           <button class="btn btn--ghost" type="button" (click)="novoCadastro()">Cadastrar outro</button>
         }
         @if (novo.situacao === 'PUBLICADO') {
           <button class="btn btn--ghost" type="button" (click)="irParaAnuncio()">Ver anúncio</button>
+        }
+        @if (modoEdicao()) {
+          <a class="btn btn--ghost" [routerLink]="['/admin/imoveis', novo.id]">Ver cadastro</a>
         }
         <a class="btn btn--ghost" routerLink="/admin/imoveis">Voltar para a lista</a>
       </div>
@@ -137,32 +144,72 @@
     </section>
 
     <!-- ============ Galeria de fotos e vídeos ============ -->
-    <section class="bloco">
-      <h2 class="bloco__titulo">
-        Fotos e vídeos
-        @if (imovelId()) {
-          <label class="btn btn--ghost btn--sm upload-botao">
-            {{ enviandoMidia() ? 'Enviando…' : 'Enviar arquivos' }}
-            <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
-                   [disabled]="enviandoMidia()" (change)="aoSelecionarArquivos($event)" />
-          </label>
+    <section class="bloco" id="galeria">
+      <h2 class="bloco__titulo">Fotos e vídeos</h2>
+      <p class="ajuda">
+        Fotos: JPEG/PNG/WEBP/GIF, até 12MB. Vídeos: MP4/WEBM/MOV, até 80MB.
+        A primeira fotografia vira a capa do anúncio — você pode trocar depois.
+        @if (!imovelId()) {
+          <strong>Os arquivos escolhidos são enviados automaticamente quando você salvar o imóvel.</strong>
         }
-      </h2>
+      </p>
+
+      <div class="upload-area" [class.is-arrastando]="arrastando()"
+           (dragover)="aoArrastar($event)" (dragleave)="arrastando.set(false)" (drop)="aoSoltar($event)">
+        <p><strong>Arraste fotos e vídeos para cá</strong> ou escolha no computador:</p>
+        <div class="upload-area__botoes">
+          <label class="btn btn--primary btn--sm upload-botao">
+            Selecionar arquivos
+            <input type="file" multiple [accept]="ACEITOS" [disabled]="enviandoMidia()"
+                   (change)="aoSelecionarArquivos($event)" data-teste="upload-arquivos" />
+          </label>
+          <label class="btn btn--ghost btn--sm upload-botao">
+            Selecionar pasta inteira
+            <input type="file" multiple webkitdirectory [disabled]="enviandoMidia()"
+                   (change)="aoSelecionarArquivos($event)" data-teste="upload-pasta" />
+          </label>
+        </div>
+        @if (progressoMidia()) {
+          <p class="upload-area__progresso" role="status">{{ progressoMidia() }}</p>
+        }
+      </div>
+
+      @if (avisosMidia().length) {
+        <ul class="avisos-midia" role="alert">
+          @for (aviso of avisosMidia(); track $index) {
+            <li>{{ aviso }}</li>
+          }
+        </ul>
+      }
+      @if (erroMidia()) {
+        <p class="erro" role="alert">{{ erroMidia() }}</p>
+      }
 
       @if (!imovelId()) {
-        <p class="ajuda">
-          Salve o imóvel (mesmo como rascunho) para habilitar o envio de fotos e vídeos.
-        </p>
-      } @else {
-        <p class="ajuda">
-          Fotos: JPEG/PNG/WEBP/GIF, até 12MB. Vídeos: MP4/WEBM/MOV, até 80MB.
-          A primeira fotografia enviada vira a capa do anúncio — você pode trocar depois.
-        </p>
-
-        @if (erroMidia()) {
-          <p class="erro" role="alert">{{ erroMidia() }}</p>
+        @if (pendentes().length === 0) {
+          <p class="vazio-lista">Nenhum arquivo selecionado ainda.</p>
+        } @else {
+          <p class="ajuda">{{ pendentes().length }} arquivo(s) aguardando envio.</p>
+          <div class="galeria-midia">
+            @for (p of pendentes(); track p.url; let i = $index) {
+              <div class="midia-item">
+                @if (p.tipo === 'FOTO') {
+                  <img [src]="p.url" [alt]="p.arquivo.name" />
+                } @else {
+                  <video [src]="p.url" controls preload="metadata"></video>
+                }
+                @if (i === indicePrimeiraFotoPendente()) {
+                  <span class="midia-item__capa">Capa</span>
+                }
+                <div class="midia-item__acoes">
+                  <small class="midia-item__nome" [title]="p.arquivo.name">{{ p.arquivo.name }}</small>
+                  <button type="button" class="btn btn--ghost btn--sm btn--perigo" (click)="removerPendente(i)">Remover</button>
+                </div>
+              </div>
+            }
+          </div>
         }
-
+      } @else {
         @if (midias().length === 0) {
           <p class="vazio-lista">Nenhuma foto ou vídeo enviado ainda.</p>
         } @else {
@@ -333,7 +380,13 @@
       <div class="grade-3">
         <div class="field" [class.is-invalid]="invalido('municipio')">
           <label for="f-municipio">Município *</label>
-          <input type="text" id="f-municipio" formControlName="municipio" placeholder="Ex.: Unaí" />
+          <input type="text" id="f-municipio" formControlName="municipio" placeholder="Ex.: Unaí"
+                 list="municipios-cadastrados" autocomplete="off" />
+          <datalist id="municipios-cadastrados">
+            @for (m of MUNICIPIOS(); track m.id) {
+              <option [value]="m.nome">{{ m.nome }}/{{ m.uf }}</option>
+            }
+          </datalist>
           <span class="field__error">{{ invalido('municipio') ? 'Informe o município.' : '' }}</span>
         </div>
 
@@ -344,8 +397,13 @@
         </div>
 
         <div class="field">
-          <label for="f-regiao">Região (slug editorial)</label>
-          <input type="text" id="f-regiao" formControlName="regiaoSlug" placeholder="interior-sp-sorocaba" />
+          <label for="f-regiao">Região do portal</label>
+          <select id="f-regiao" formControlName="regiaoSlug">
+            <option value="">— Nenhuma —</option>
+            @for (r of REGIOES; track r.slug) {
+              <option [value]="r.slug">{{ r.nome }}</option>
+            }
+          </select>
         </div>
       </div>
 
@@ -377,11 +435,11 @@
       <div class="grade-3">
         <div class="field">
           <label for="f-lat">Latitude</label>
-          <input type="number" id="f-lat" formControlName="latitude" step="0.0001" placeholder="-23.5629" />
+          <input type="number" id="f-lat" formControlName="latitude" step="0.0001" placeholder="-16.3567" />
         </div>
         <div class="field">
           <label for="f-lng">Longitude</label>
-          <input type="number" id="f-lng" formControlName="longitude" step="0.0001" placeholder="-46.6683" />
+          <input type="number" id="f-lng" formControlName="longitude" step="0.0001" placeholder="-46.9075" />
         </div>
         <div class="field" [class.is-invalid]="invalido('exposicao')">
           <label for="f-exposicao">Nível de exposição *</label>
@@ -824,12 +882,35 @@
         </label>
       </div>
 
-      <div class="field">
-        <label for="f-proprietario">Proprietário</label>
-        <input type="text" id="f-proprietario" formControlName="proprietario"
-               placeholder="Nome do proprietário (uso interno)" />
-        <small class="ajuda">Dados do proprietário nunca são publicados (regra 24.4).</small>
-      </div>
+    </section>
+
+    <!-- ============ Proprietários (N:N) ============ -->
+    <section class="bloco">
+      <h2 class="bloco__titulo">Proprietários</h2>
+      <p class="ajuda">
+        Selecione quem é dono do imóvel — pode ser mais de um. Dados do proprietário nunca são
+        publicados (regra 24.4).
+        <a routerLink="/admin/proprietarios/novo" target="_blank">Cadastrar novo proprietário</a>
+      </p>
+      @if (PROPRIETARIOS().length > 6) {
+        <div class="field">
+          <label for="f-busca-proprietario">Buscar proprietário</label>
+          <input type="search" id="f-busca-proprietario" placeholder="Nome, CPF/CNPJ ou cidade"
+                 [value]="filtroProprietario()" (input)="filtroProprietario.set($any($event.target).value)" />
+        </div>
+      }
+      @if (PROPRIETARIOS().length === 0) {
+        <p class="ajuda">Nenhum proprietário cadastrado ainda.</p>
+      } @else {
+        <div class="chips" role="group" aria-label="Proprietários do imóvel">
+          @for (o of proprietariosFiltrados(); track o.id) {
+            <label class="chip">
+              <input type="checkbox" [checked]="proprietarioMarcado(o.id)" (change)="alternarProprietario(o.id)" />
+              <span>{{ o.nome }} <small>· {{ o.municipio }}/{{ o.uf }}</small></span>
+            </label>
+          }
+        </div>
+      }
     </section>
 
     @if (erro()) {

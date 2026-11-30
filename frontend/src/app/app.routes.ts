@@ -47,6 +47,12 @@ export const routes: Routes = [
           import('./admin/property-form/property-form').then((m) => m.PropertyForm),
       },
       {
+        // Aceita o id interno ou o código do imóvel (ex.: /admin/imoveis/URB-000101)
+        path: 'imoveis/:id',
+        loadComponent: () =>
+          import('./admin/property-detail/property-detail').then((m) => m.PropertyDetailPage),
+      },
+      {
         path: 'parceiros',
         pathMatch: 'full',
         loadComponent: () =>

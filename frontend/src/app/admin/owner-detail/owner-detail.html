@@ -42,7 +42,9 @@
         <p class="estado estado--compacto">Nenhum imóvel vinculado a este proprietário.</p>
       } @else {
         <ul class="lista-tags">
-          @for (codigo of o.imoveisVinculados; track codigo) { <li>{{ codigo }}</li> }
+          @for (codigo of o.imoveisVinculados; track codigo) {
+            <li><a [routerLink]="['/admin/imoveis', codigo]">{{ codigo }}</a></li>
+          }
         </ul>
       }
     </section>
